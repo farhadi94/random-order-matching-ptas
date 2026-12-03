@@ -1,0 +1,262 @@
+\section{Sampling on a locally defined vertex set}\label{sec:sampling}
+This section proves the sampling lemma (Lemma~\ref{lem:acquire}). The
+goal is to retain edges on the eligible set $F$ before we know which
+vertices belong to $F$.
+
+\paragraph{The idea.}
+Suppose for a moment that we knew $F$. Imagine raising the sampling
+probability of all candidate edges gradually and at a common rate, and
+freezing the edges at a vertex as soon as the vertex expects one
+sampled edge to an eligible neighbor. A frozen vertex is
+\emph{saturated}: its edges to eligible neighbors carry total
+probability about one, which is what a matching needs, and freezing
+keeps the expected number of stored edges per vertex bounded. We
+implement a robust version of this process that needs only
+\emph{estimates} of the number of eligible neighbors. The algorithm
+sweeps over degree scales $D_0>D_1>\cdots$ from order $n$ down to a
+constant. At scale $D_i$ it adds an increment $a_i\propto 1/D_i$ to
+the sampling probability of every candidate edge whose endpoints are
+both still \emph{active}. A vertex becomes inactive once its
+\emph{load}, the total increment received from its eligible neighbors,
+reaches one. So a vertex is deactivated at a scale proportional to its
+number of eligible neighbors, and the stage at which a vertex leaves
+the active set determines the sampling rate of its later incident
+edges.
+
+Since eligibility is not known, the load is estimated. A local rule
+on the trimmed graph $H_0$ can be approximated by a nonnegative
+\emph{score} $h_v$, which is a weighted sum of counts of constant-size
+rooted subgraphs of $H'$. Subgraph counts have unbiased estimators
+from an edge sample, and a fresh sample of $H'$ is available in every
+time interval.
+
+
+\subsection{The sampling rule}\label{sec:rule}
+Fix one test and choose an internal tolerance $\gamma$ sufficiently
+small compared with $\eta$. After the initial sample of $H$, recall
+that $H'$ is the graph left by deleting the sample's endpoints and
+$H_0$ is the trimmed graph obtained after the degree cutoff.
+Proposition~\ref{prop:marker-estimation} approximates the indicator
+$\mathbf1_{v\in F}$ on $H_0$ by a nonnegative score $h_v$ on $H'$. The
+score is a weighted sum of counts of constant-size rooted subgraphs.
+Sampling edges of $H'$ therefore gives an unbiased estimate of $h_v$.
+
+\paragraph{Scales.}
+Start with the active set $T_0=V$. For fixed $0<\theta\le\gamma$,
+choose a large constant $A_0$ and set
+\[
+ D_0=2A_0n,\qquad D_{i+1}=D_i/(1+\theta),\qquad a_i=\theta A_0/D_i .
+\]
+At stage $i$, let $N_i(v)$ be the unseen candidate neighbors of $v$ in
+$T_i$, taking $N_i(v)=\varnothing$ if $v\notin T_i$. Write
+\[
+       \deg_i(v)=|N_i(v)|,\qquad g_i(v)=\sum_{w\in N_i(v)}h_w
+\]
+for the stage-start degree of $v$ and its total neighbor score.
+Algorithm~\ref{alg:sample} gives the rule; each stage uses three
+successive time intervals.
+
+\begin{algobox}[!tb]
+\small
+\textbf{Training (stages $i=0,1,\dots,s-1$).} Stage $i$ reads three
+successive time intervals.
+\begin{enumerate}[leftmargin=2.4em,itemsep=2pt,topsep=3pt,label=(\roman*)]
+\item \emph{Estimate eligibility.} Sample edges of $H'$ at rate
+$q_i=\Theta(D_i^{-\phi})$ for a small constant $\phi>0$. Use the first
+interval for unseen edges and fresh coins for stored edges, as in the
+initial sample. Multiply the coefficient of each sampled rooted
+subgraph with $k$ edges by $q_i^{-k}$ to estimate $h_w$ at its root
+$w$. Call this estimate $\hh_i(w)$.
+\item \emph{Estimate loads.} In the second interval, sum
+$\hh_i(w)/q_i$ over the sampled neighbors $w\in N_i(v)$. Call the
+result $\hg_i(v)$. Remove $v$ from the active set when its cumulative
+estimated load $\sum_{j\le i}a_j\,\hg_j(v)$ reaches one.
+\item \emph{Degree test.} Among the remaining active vertices, count
+the candidate edges arriving in a third interval of relative length
+$q'_i=\Theta(q_i)$ measured from its own start. Remove vertices with
+sampled degree above $q'_iD_i/2$ to obtain $T_{i+1}$.
+\end{enumerate}
+Stop at the first $s$ with $D_s\le D_*$ and write $T=T_s$.
+
+\medskip
+\textbf{Selection (every later candidate edge $e=uv$).} Set
+\[
+ x_e=\sum_{i:\,u,v\in T_i}a_i,\qquad
+ p_e=\begin{cases}1 & u,v\in T,\\ \min\{1,x_e\}&\text{otherwise} ,\end{cases}
+\]
+and store $e$ with independent probability $p_e$.
+\caption{The sampling rule for one test, with reference graph $H$ and
+candidate graph $J$.}
+\label{alg:sample}
+\end{algobox}
+
+Four comments on Algorithm~\ref{alg:sample} are in order.
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=4pt]
+\item \emph{Unbiasedness.} The first two intervals of a stage have
+equal length measured from the start of the stage. Reference and
+candidate edges are disjoint, so $\hg_i(v)$ is an unbiased estimate of
+$g_i(v)=\sum_{w\in N_i(v)}h_w$.
+\item \emph{Time budget.} The stage intervals have total length
+$O_{\phi,\theta}(D_*^{-\phi})$, so a sufficiently large constant $D_*$
+fits any fixed budget after the initial sample.
+\item \emph{Several tests.} A finite family of tests can use common
+parameters and share the initial sample.
+\item \emph{Memory.} The last active stage of each endpoint suffices to
+compute $p_e$, so the rule is described by one array per vertex.
+\end{itemize}
+
+\subsection{Proof of the sampling lemma}
+The proof uses two estimation statements,
+Propositions~\ref{prop:marker-estimation}
+and~\ref{prop:stage-estimation}, which are proved in
+Section~\ref{sec:estimation}. Informally, the first says that the
+score $h_v$ agrees with eligibility outside $O(\gamma r)$ vertices,
+and the second says that the estimated loads are accurate outside an
+exceptional set carrying $O(\gamma r)$ load. Given these, the proof
+has three parts: the rule stores $O(r)$ edges; the load that survives
+training is still about one at every removed vertex; and a graph in
+which a set of vertices has load about one contains a matching
+covering a constant fraction of that set.
+
+\begin{proof}[Proof of Lemma~\ref{lem:acquire}]
+Fix one test. All probability bounds are conditional on the history
+before the call and the reference and candidate edge sets. For a finite
+family of tests, divide the failure probability among them.
+
+\paragraph{Notation.}
+Set
+$C=\{v\in F:h_v\ge 1/2\}$, $c_v=\mathbf1_{v\in C}$ and $U=V\setminus C$.
+We think of $C$ as the \emph{confirmed eligible} vertices: those that
+are eligible and whose score reflects it.
+These sets depend only on the initial sample of reference edges. By
+Proposition~\ref{prop:marker-estimation}, $|F\setminus C|=O(\gamma r)$ and
+$|U|=O_A(r)$. Define the \emph{true load} and the \emph{eligible load}
+of $v$ by
+\[
+   L_v=\sum_i a_i\,g_i(v)=\sum_i a_i\sum_{u\in N_i(v)}h_u,\qquad
+   L_v^c=\sum_i a_i|N_i(v)\cap C| .
+\]
+Proposition~\ref{prop:stage-estimation} shows
+that $L_v^c=O(1)$ outside a set of
+exceptional vertices on which its sum is $O(\gamma r)$. Fix a vertex
+cover $\VC$ of $H\cup J$ of size at most $2r$ by taking the endpoints
+of a maximal matching of $H\cup J$.
+
+\paragraph{Part 1: the number of stored edges.}
+We bound the total mass $\sum_e x_e$ over the candidate edges of the
+suffix by splitting them into three types.
+
+\emph{Edges within $C$ and between $C$ and $U$.}
+The total $x$-mass on suffix edges within $C$ is at
+most $\sum_{v\in \VC\cap C}L_v^c=O(r)$, and that on edges between $C$
+and $U$ is at most $\sum_{v\in U}L_v^c=O_A(r)$.
+
+\emph{Edges inside $U$.} Charge each edge to the first of its endpoints to
+leave the active set, breaking ties arbitrarily and treating the end of training
+as a departure for surviving vertices. For a vertex $v\in U$ assigned edges at
+scale $D_i$, each assigned edge has mass at most
+$\sum_{k\le i}a_k\le(1+\theta)A_0/D_i$. The number of
+these edges is at most the stage-start degree $\deg_i(v)$.
+Vertices with $\deg_i(v)\le D_i$ are therefore charged $O(A_0)$ once.
+For the rest, the estimate
+$\sum_{v:\deg_i(v)>D_i}\deg_i(v)\le rD_i^{-3}$ of
+Proposition~\ref{prop:stage-estimation} bounds the total charge
+over all scales by $O(A_0r\sum_i D_i^{-4})$.
+
+Thus
+$\sum_e x_e=O(r)$. The remaining graph on $T$ has $O(rD_*)$ edges
+by the final degree estimate. Conditional on training and the unordered
+suffix, a Chernoff bound now gives $|\Jhat|=O(r)$ except with probability
+$\exp(-\Omega(r))$.
+
+\paragraph{Part 2: how much eligible load survives training?}
+The loads $L_v^c$ count all candidate edges that are unseen at the
+start of each stage, but some of these arrive during training and are
+lost. We show that the loss is small. For $v\in C$, let $\ell_v$ be
+the total $x$-mass on suffix edges
+from $v$ into $C$. At the start of stage $i$ let $R_i$ be the remaining edges on
+$T_i\cap C$. In the arrival-time model, conditional on the
+history up to that start and the initial sample of reference edges, each edge
+of $R_i$ has probability at most $2\alpha$ of arriving before the
+fixed end of training, where $\alpha<1/8$ is the total training
+fraction. These arrival times are independent at that start. A binomial tail bound and a union bound give at most
+$4\alpha|R_i|+O(\Lambda)$ such arrivals at every stage.
+Sum with coefficients $2a_i$. Since $\sum_i a_i|R_i|\le
+\sum_{v\in \VC\cap C}L_v^c=O(r)$ and $\sum_i a_i=O(A_0/D_*)$,
+choosing $\alpha$ small enough gives
+\[
+           \sum_{v\in C}(L_v^c-\ell_v)=O(\gamma r).
+\]
+Each difference is nonnegative. This bound conditions only on the history
+at the start of the current stage.
+
+Next we compare with the true loads.
+Proposition~\ref{prop:stage-estimation} gives
+$\sum_{v\in C}|L_v^c-L_v|=O(\gamma r)$. Outside the exceptional set,
+$L_v\le1+O(\gamma)$, and $L_v\ge1-O(\gamma)$ at every removal due to
+high estimated load.
+
+\paragraph{Part 3: a maximum matching on eligible vertices.}
+Fix a maximum matching $M_J$ of $J[F]$ conditional
+on the initial sample of reference edges, before exposing any candidate arrival times.
+It loses $O(\gamma r)$ edges to the training prefix by concentration.
+Discard also its edges touching $F\setminus C$, an exceptional vertex,
+or a vertex of $C$ removed by the degree test. These
+cost $O(\gamma r)$ by the estimation propositions. Every remaining
+edge is of one of two types:
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=4pt]
+\item \emph{type 1:} both endpoints lie in $T$, and the edge is kept
+with probability one;
+\item \emph{type 2:} some endpoint was removed by the load test with
+true load at least $1-O(\gamma)$.
+\end{itemize}
+Select one such endpoint from each edge of type~2 to form
+a set $\calL$ of at most $r$ distinct vertices. The preceding bounds and the exceptional load estimate
+imply, for a suitable $1\le\bar\ell=1+O(\gamma)$,
+\begin{equation}\label{eq:load-window}
+    \sum_{v\in C}(\ell_v-\bar\ell)_+=O(\gamma r),\qquad
+    \sum_{v\in \calL}(1-\ell_v)_+=O(\gamma r).
+\end{equation}
+In words: almost no vertex of $C$ has surviving load much above one,
+and almost every vertex of $\calL$ has surviving load close to one.
+
+\paragraph{Part 4: a matching among the sampled edges.}
+Let $k_1$ be the number of surviving edges of type~1 and
+$k_2=|\calL|$ the number of type~2. All $k_1$ edges of type~1 are
+kept. The $k_2$ edges of type~2 have contributed distinct vertices
+whose total incident load is at least $k_2-O(\gamma r)$
+by~\eqref{eq:load-window}.
+
+Fix the prefix and the unordered suffix before exposing the acceptance
+coins. Among the suffix edges with both endpoints in $C$, ignore vertices with
+$\ell_v>2$. Their total incident load is $O(\gamma r)$, since
+$\bar\ell\le 3/2$ for small $\gamma$ and
+$\ell_v\le4(\ell_v-\bar\ell)_+$ at such vertices. Removing their edges
+subtracts at most twice this load from the sum on $\calL$. Thus the
+remaining edges have total $x$-mass at least $(k_2-O(\gamma r))/2$,
+and each vertex has incident mass at most two.
+
+For the analysis, thin the retained edges of this graph independently
+so that edge $e$ is marked with probability $x_e/8$. This is possible
+since $x_e/8\le p_e$. Conditional on an edge being marked, the
+probability of another mark at either endpoint is at most
+$(2+2)/8=1/2$. The isolated marked edges form a matching. Combining
+their expected number with the $k_1$ edges kept for certain gives
+\[
+   \mathbb{E}\bigl[\nu(\Jhat[F])\bigr]\ge
+      \max\{k_1,(k_2-O(\gamma r))/32\}
+      \ge (k_1+k_2-O(\gamma r))/33 .
+\]
+As $k_1+k_2\ge |M_J|-O(\gamma r)$, we may take $\beta=1/33$.
+
+\paragraph{Part 5: concentration.}
+Assign each suffix edge to one of its endpoints in the fixed vertex
+cover $\VC$. The acceptance coins form at most $2r$ independent groups,
+one per cover vertex. Changing a group at $v$ changes only edges incident to
+$v$, so the matching number changes by at most one, since deleting $v$
+gives the same graph in both outcomes. McDiarmid's bounded differences inequality gives
+a downward deviation of $\gamma r$ with probability at most
+$\exp(-\gamma^2 r)$. Taking $\gamma$ small enough proves the claim.
+The algorithm stores the edges accepted with probability $p_e$ and the per-vertex arrays. As in
+Section~\ref{sec:implementation}, we cap the stored graph at $O(n)$ edges.
+\end{proof}

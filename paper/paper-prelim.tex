@@ -1,0 +1,131 @@
+\section{Preliminaries}\label{sec:prelim}
+
+\paragraph{Graphs and matchings.}
+All graphs are simple and have vertex set $V=[n]$. We identify a
+subgraph with its edge set and write $|H|$ for the number of edges of
+a subgraph $H$. For a vertex set $F$, $H[F]$ is the subgraph induced
+on $F$, and $H-X$ is the graph obtained by deleting the vertices of
+$X$. For a weight function $w$ and an edge set $M$, $w(M)$ is the
+total weight of $M$. We write $\nu(H)$ for the maximum cardinality and
+$\nu_w(H)$ for the maximum weight of a matching in $H$, and
+abbreviate
+\[
+      r=\nu(G),\qquad \omega=\nu_w(G)
+\]
+for the input graph $G$. With integer weights in $[1,W]$ we have
+$r\le\omega\le Wr$.
+
+For matchings $M$ and $P$, each component of the symmetric difference
+$M\mathbin\triangle P$ is a path or an even cycle whose edges alternate
+between $M$ and $P$. \emph{Flipping} a set $A$ of edges in $M$ means
+replacing $M$ by $M\mathbin\triangle A$. An \emph{augmentation} of $M$
+is an alternating path or even cycle whose flip yields a matching of
+larger weight; its \emph{gain} is the increase in weight.
+
+\paragraph{Asymptotic notation and probability.}
+Subscripts on $O$, $\Omega$ indicate parameters on which the hidden
+constants may depend. Throughout, $\delta$ is the target failure
+probability and $\Lambda=1+\log(2n/\delta)$. We use the Chernoff
+bound for sums of independent indicators, tail bounds for binomial and
+hypergeometric variables, and McDiarmid's bounded differences
+inequality. Table~\ref{tab:notation} collects the notation that
+recurs across sections.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$r,\ \omega$ & matching number $\nu(G)$ and maximum matching weight $\nu_w(G)$ of the input\\
+$W$ & upper bound on the integer weights (Sections~\ref{sec:paper-reduction}--\ref{sec:estimation})\\
+$\Lambda$ & $1+\log(2n/\delta)$\\
+$H$, $J$ & reference graph (already selected, partly unseen) and candidate graph (unseen)\\
+$p$, $d$ & sampling rate and degree cutoff used for trimming\\
+$X$, $H'$, $H_0$ & endpoints of the $p$-sample of $H$; $H'=H-X$; $H_0$ is $H'$ after the degree cutoff\\
+$F$ & eligible vertices: the set accepted by a local rule on $H_0$\\
+$E_\times$ & edges crossing the current bipartition\\
+$\Phi$ & potential: minimum of the regularized dual objective (Section~\ref{sec:eligible})\\
+$D_i$, $a_i$ & degree scale and sampling increment of stage $i$ (Section~\ref{sec:sampling})\\
+$T_i$, $T$ & active vertices at the start of stage $i$, and after the last stage\\
+$h_v$ & surrogate for the indicator of $v\in F$, a combination of subgraph counts\\
+$x_e$, $p_e$ & accumulated sampling mass and retention probability of a candidate edge $e$\\
+\bottomrule
+\end{tabular}
+\caption{Notation used throughout the paper.}
+\label{tab:notation}
+\end{table}
+
+\subsection{Random-order streams and arrival times}\label{sec:clocks}
+It is convenient to analyze a random-order stream in continuous time.
+Assign each edge an independent uniform \emph{arrival time} in $[0,1]$
+and order the edges by arrival time; the resulting order is uniformly
+random. The advantage of this view is a clean conditioning property:
+conditional on the edges seen through a fixed time, all remaining
+arrival times are independent and uniform on the remaining interval.
+
+The algorithm sees only the permutation, not the times, but it can
+simulate any fixed partition of $[0,1]$ into time intervals.
+If $k$ edges remain and the next interval occupies a fraction $q$ of
+the remaining time, the algorithm draws the size of the interval from
+$\mathrm{Bin}(k,q)$ and reads that many edges. The block sizes have
+the same multinomial law as under independent arrival times, and the
+order conditional on the sizes is uniform in both models. Estimators
+use the prescribed time fractions. An edge that is already stored can
+join a fresh sample by an independent coin of the same bias.
+
+\subsection{Selection rules}\label{sec:rules}
+A \emph{selection rule} assigns to each edge that arrives after the
+rule is fixed a retention probability; the edge is stored with this
+probability, independently. Each stored edge records which rules
+selected it.
+
+For the analysis we may draw the independent coins of a rule for all
+unseen edges at the moment the rule is fixed. This determines the
+subgraph selected by the rule without revealing the remaining arrival
+times. In particular, the edge set selected by earlier rules is a
+fixed graph of which the algorithm has seen a part, and whose unseen
+edges still have independent uniform arrival times on the remaining
+interval.
+
+\subsection{Trimming and local rules}\label{sec:trim}
+The algorithm repeatedly needs to evaluate a function of a sparse
+subgraph $H$ that it has not yet seen in full. We make this possible
+by passing to a bounded-degree graph, on which the functions of
+interest depend only on constant-radius neighborhoods.
+
+\begin{definition}[Trimming]\label{def:trim}
+Let $H$ be a graph, $p\in(0,1)$ a sampling rate, and $d$ a degree
+cutoff. Sample each edge of $H$ independently with probability $p$ and
+let $X$ be the set of endpoints of the sampled edges. Let $H'=H-X$,
+and let $H_0$ be obtained from $H'$ by deleting every vertex whose
+degree in $H'$ exceeds $d$. Deleted vertices are kept as isolated
+vertices. We call $H_0$ the \emph{trimmed graph}.
+\end{definition}
+
+The initial sample serves two purposes. It removes most high-degree
+vertices of $H$, because a vertex of degree $k$ survives with
+probability $(1-p)^k$. It also makes the cutoff robust: after the
+sample, vertices of high degree are so rare that the cutoff can be
+tested approximately from a further sample of $H$
+(Section~\ref{sec:estimation}).
+
+\begin{definition}[Local rule and eligible set]\label{def:local}
+A \emph{local rule of radius $R$} is a function that, for each vertex
+$v$ of a labeled graph, outputs accept or reject depending only on the
+radius-$R$ ball around $v$, including the labels (identifiers and
+fixed random bits) of the vertices in the ball. This is the output of
+an $R$-round algorithm in the LOCAL model of distributed computing.
+We always require a local rule to accept every isolated vertex, and
+to be evaluable on a constant-size neighborhood in polynomial time and
+polylogarithmic space. The set $F$ of vertices accepted by a local
+rule on the trimmed graph $H_0$ is called the \emph{eligible set}.
+\end{definition}
+
+\subsection{Inputs with a small matching number}\label{sec:small}
+All concentration arguments below apply when $r$ exceeds a fixed
+polynomial in $\Lambda=1+\log(2n/\delta)$. A parallel buffer covers
+smaller $r$: the endpoints of a maximal matching cover every edge of
+$G$, so $|E(G)|\le 2nr$, and an input with small $r$ can be stored in
+full within the space bound.

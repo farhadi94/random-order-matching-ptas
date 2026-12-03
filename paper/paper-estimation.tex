@@ -1,0 +1,302 @@
+\section{Estimating local eligibility}\label{sec:estimation}
+We prove the two estimates used in Section~\ref{sec:sampling}.
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=4pt]
+\item Proposition~\ref{prop:marker-estimation} approximates
+eligibility by counts of constant-size rooted subgraphs, which can be
+estimated from an edge sample.
+\item Proposition~\ref{prop:stage-estimation} controls the cumulative
+error when the algorithm sums these estimates over a vertex's
+candidate neighbors, across all stages.
+\end{itemize}
+Both bounds scale with the matching number $r$, even if the graph has
+many isolated vertices.
+
+\paragraph{Setting.}
+Retain the notation of the sampling rule. The reference graph $H$ has at
+most $Ar$ edges, $X$ is the set of endpoints of its initial $p$-sample,
+and $H'=H-X$, with $H_0$ obtained by the subsequent degree cutoff. Write $b_v\in\{0,1\}$ for
+the output of the radius-$R$ eligibility
+rule at $v$ on $H_0$, so that $F=\{v:b_v=1\}$. We write $d_H(v)$ for
+the degree of $v$ in $H$. In the following estimates the failure
+probability can be made at most $\delta$ by taking $r$ above a
+sufficiently large fixed polynomial in $\Lambda=1+\log(2n/\delta)$.
+We refer to this as \emph{the stated confidence}.
+
+\subsection{Approximating eligibility by subgraph counts}
+
+\paragraph{A warm-up.}
+On a graph of maximum degree $d$, the indicator that a vertex of
+degree $k$ is isolated equals $\sum_{j=0}^d(-1)^j\binom{k}{j}$.
+Each term counts stars. From an edge sample of rate $q$ it has an
+unbiased estimate by weighting each observed star by $q^{-j}$.
+A general local rule uses other small connected graphs as well, and
+the degree cutoff defining $H_0$ must be tested on $H'$. The initial
+sample makes high degrees sufficiently rare that a polynomial can
+approximate the cutoff with small total error.
+
+We start with the consequences of the initial sample. A vertex of
+high degree in $H$ is unlikely to avoid $X$, so every polynomially
+growing function of the degree has a small sum over the surviving
+vertices.
+
+\begin{lemma}[Degree bounds after endpoint deletion]\label{lem:est-censor}
+For a fixed nonnegative, polynomially bounded function $f$ and any $\zeta>0$,
+with the stated confidence,
+\begin{equation}
+ \sum_{v\notin X:\,d_H(v)>0} f(d_H(v))
+ \le 2Ar\sup_{k\ge1}(1-p)^k f(k)+\zeta r,
+ \qquad \max_v d_{H'}(v)=O_p(\Lambda).                         \label{eq:est-censor}
+\end{equation}
+For fixed $s$ and $M$, the same confidence gives
+$\sum_v(|\Ball_s^{H'}(v)|-1)^2=O(r)$ and at most $O(rD^{-M})$ vertices
+within distance $s$ of a vertex whose degree in $H'$ exceeds $D$, for every
+$D\ge1$.
+\end{lemma}
+\begin{proof}
+A vertex of original degree $k$ survives with probability $(1-p)^k$,
+and at most $2Ar$ vertices are nonisolated. This gives the stated
+expectation bound. No vertex of degree above $C_p\Lambda$ survives except with
+probability $ne^{-pC_p\Lambda}$. Omit such degrees for analysis.
+Changing one of $Ar$ independent indicators affects at most two
+terms, each of size $\poly(\Lambda)$. Bounded
+differences gives the additive $\zeta r$ error.
+
+For a connected configuration on $j$ vertices in $H'$, enumerate each
+image from a vertex $w$ of largest original degree $k$. Its spanning
+tree has at most $(1+k)^{j-1}$ images for that choice of $w$ and its
+role. Pairs of nonconstant walks of length at most $s$ from a common
+root bound the squared ball sizes and have finitely many such connected
+types. Apply \eqref{eq:est-censor} to the resulting polynomial in $k$.
+Similarly, a walk reaching a vertex of degree above $D$ has $k>D$.
+Using a moment $M$ orders higher gives the factor $D^{-M}$, including
+for walks of length zero at a high-degree vertex.
+\end{proof}
+
+\begin{proposition}[Approximating local rules]\label{prop:marker-estimation}
+For every $\gamma>0$ there is a nonnegative $h_v$ given by a fixed linear
+combination of connected rooted subgraph counts on $H'$, with bounded
+coefficients computable from the labels of each copy and $h_v=1$ at isolates.
+Let $c_v=\mathbf1_{\{b_v=1,\ h_v\ge1/2\}}$, $C=\{v:c_v=1\}$, and
+$U=V\setminus C$. With the stated confidence,
+\begin{align}
+ \sum_v|h_v-b_v|&\le\gamma r,& \sum_v|h_v-c_v|&\le3\gamma r,\notag\\[-2pt]
+ \sum_v|h_v-c_v|^2&=O(r),& |U|&\le(2A+2\gamma)r .             \label{eq:est-surrogate}
+\end{align}
+At most $2\gamma r$ accepted vertices lie outside $C$.
+\end{proposition}
+\begin{proof}
+The proof has three steps: an exact expansion of the rule on $H_0$
+into subgraph counts, a polynomial approximation of the degree cutoff
+that moves the expansion to $H'$, and an error analysis.
+
+\emph{Step 1: expansion on $H_0$.}
+For an edge set $S$, let $b_v(S)$ be the rule's answer on the labeled
+graph with edge set $S$ and root $v$. By inclusion--exclusion,
+$b_v(H_0)$ is the sum over $E'\subseteq E(H_0)$ of
+$\sum_{S\subseteq E'}(-1)^{|E'|-|S|}b_v(S)$. An edge outside the radius-$R$ ball
+about $v$ in $E'$ cannot affect
+the rule on any subset of $E'$. Pairing terms that differ only on this
+edge cancels its coefficient.
+Consequently the expansion on $H_0$ has constant one and finitely many
+connected rooted support types of bounded size. On $H'$, count each
+such labeled image with the additional factor
+$\prod_{w\in V(E')}\mathbf1_{\{d_{H'}(w)\le d\}}$. This counts exactly
+the images in $H_0$.
+
+\emph{Step 2: a polynomial for the degree cutoff.}
+For fixed $\vartheta>0$ there is a rational polynomial $\cutpoly$ approximating
+$\mathbf1_{\{k\le d\}}$ with error at most $\xi e^{\vartheta k}$ at all integers
+$k\ge0$, for arbitrarily small $\xi$. For completeness we give a
+construction. Let $T_m$ denote the Chebyshev polynomial of degree
+$m$, set $t=3+\lceil16m/\vartheta\rceil$, and use
+\[
+ Q_m(k)=T_m(1-2(k-1)/(t-1))/T_m(1+2/(t-1)).
+\]
+It equals one at zero, and has magnitude $O(e^{-\Omega(m/\sqrt t)})$
+on $[1,t]$ by $T_m(\cosh x)=\cosh(mx)$. For $k\ge t$,
+$e^{-\vartheta k/2}|Q_m(k)|\le e^{-\vartheta k/2}(8k/t)^m\le8^m e^{-\vartheta t/2}$. Thus
+$\cutpoly(k)=\sum_{j=0}^d\binom{k}{j}Q_m(k-j)$ gives the claim for large
+$m$, since $e^{-\vartheta k/2}\binom{k}{j}$ is bounded and the binomial vanishes
+at integers $0\le k<j$.
+
+\emph{Step 3: the score and its error.}
+Replace the cutoff factors by $\cutpoly(d_{H'}(w))$ and square the resulting
+sum to obtain $h_v$. Degree powers count ordered choices of incident
+edges. Grouping coincidences gives fixed connected subgraph counts,
+including in products with a common root. To compare with $b_v^2=b_v$,
+let $j_0$ bound the number of vertices in an original support. Each
+product uses at most $2j_0$ cutoff factors. For an image whose largest
+original degree is $k$, telescoping the factors bounds its error by
+$O(\xi e^{2j_0\vartheta k})$ for $\xi\le1$. The error also has a polynomial
+bound in $k$ for fixed $\cutpoly$. Assign the image to a surviving vertex of
+original degree $k$ as in Lemma~\ref{lem:est-censor}. Its total charge is bounded
+by the deterministic function
+$f(k)=\min\{R_\xi(k),C(1+k)^{2j_0}\xi e^{2j_0\vartheta k}\}$ for a polynomial
+$R_\xi$ and a constant $C$ independent of $\xi$. Take $2j_0\vartheta<p/2$. Then
+$\sup_k(1-p)^k f(k)=O(\xi)$, and \eqref{eq:est-censor} proves the
+first error bound by choosing $\xi,\zeta$ small. The same enumeration
+applied to the absolute coefficients of $h_v^2$ bounds its sum on
+nonisolates by $O(r)$, using a fixed degree moment. At isolates
+$h_v=b_v=c_v=1$. The remaining bounds follow since at most $2Ar$
+vertices are nonisolated and $b_v=1,c_v=0$ costs at least $1/2$ in
+the first error bound.
+\end{proof}
+
+\subsection{Controlling cumulative loads}
+Recall from Section~\ref{sec:sampling} that for stage $i$ of the
+sampling rule $\deg_i(v)=|N_i(v)|$,
+$g_i(v)=\sum_{w\in N_i(v)}h_w$, and
+\[
+ L_v=\sum_{i<s}a_i g_i(v),\qquad
+ L_v^c=\sum_{i<s}a_i |N_i(v)\cap C| .
+\]
+Both sums include the stage at which $v$ is removed. Fix
+$0<\theta\le\gamma<1/16$ and take $A_0$ sufficiently large in
+terms of $A,\theta,\gamma$.
+\begin{proposition}[Degree and load estimates]\label{prop:stage-estimation}
+With the stated confidence there is a set $\calE$ of \emph{exceptional
+vertices} with $|\calE|\le\gamma r$ and
+$\sum_{v\in \calE}L_v^c\le\gamma r$. Elsewhere $L_v\le1+O(\gamma)$ and
+$L_v^c\le2L_v$. Every $v\notin \calE$ removed by its cumulative estimate
+satisfies $L_v\ge1-O(\gamma)$. In addition,
+\begin{align}
+ \sum_{v\in C}|L_v-L_v^c|&=O(\gamma r),                       \label{eq:est-transfer}\\
+ \sum_{v:\deg_i(v)>D_i}\deg_i(v)&\le rD_i^{-3},\qquad
+ |E(J_{\rm remaining}[T_i])|=O(rD_i)\quad(0\le i\le s).       \label{eq:est-size}
+\end{align}
+Only $O(\gamma r)$ vertices of $C$ are removed by the degree test.
+\end{proposition}
+
+\paragraph{Proof outline.}
+We first show a generic concentration statement for one degree scale.
+We then prove, by induction over the stages, that few active vertices
+have degree above the current scale, and that at each stage the
+estimated load increment is accurate outside a small set $\calE_i$.
+Finally we sum the errors over the stages; the geometric decay of the
+scales makes the sums converge.
+
+\begin{proof}
+Condition on an initial reference-edge sample satisfying the preceding
+bounds. Define the \emph{analysis weight} of a vertex by
+$\wt(v)=1+|h_v-c_v|$.
+Any $xr$ vertices have total analysis weight at most $(x+O(\sqrt x))r$ by
+\eqref{eq:est-surrogate}, and $\max_v \wt(v)=\poly(\Lambda)$
+by the maximum degree in \eqref{eq:est-censor}.
+
+\paragraph{Step 1: concentration at one scale.}
+Condition on the history before the
+intervals under consideration. At scale $D=D_i$ the samples use at
+most $Ar$ independent marked-edge indicators and $O(rD)$ independent
+candidate-edge indicators, by the edge-count induction below. Suppose each
+of $O(rD)$ events has probability at most $2e^{-\sqrt D}$, and changing
+one indicator can affect at most $D^{O(1)}$ events. Give the events
+fixed nonnegative weights with expected sum on occurring events at
+most $rD^{-12}/2$. With the stated confidence their total weight is
+at most $rD^{-12}$, provided each weight is $\poly(\Lambda)$
+when $\sqrt D\le C\Lambda$. Above this scale a union bound suffices.
+Below it, changing one indicator changes the sum by
+$\poly(\Lambda)$ and there are only
+$r\poly(\Lambda)$ indicators. Bounded differences at
+deviation $rD^{-12}/2$ gives failure
+$\exp[-\Omega(r/\poly(\Lambda))]$.
+
+\paragraph{Step 2: remaining degrees.}
+Inductively suppose there are $O(rD)$
+remaining edges and strengthen \eqref{eq:est-size} to
+\begin{equation}
+            \sum_{v:\deg_i(v)>D}\wt(v) \deg_i(v)\le rD^{-12}.          \label{eq:est-large-degrees}
+\end{equation}
+Both hold at $i=0$. Before the third interval only $O(r)$ vertices
+have degree $k>D_{i+1}$, and their total analysis weight is $O(r)$. Each
+survives with probability $e^{-\Omega(q_i k)}$ by the binomial tail.
+The expected surviving weight, charging $\wt(v)k$ per vertex, is at most
+$O(r)\sup_{k>D_{i+1}}k e^{-\Omega(q_i k)}$. This meets the preceding
+concentration criterion at degree $D_{i+1}$ for large $D_*$. Each
+sampled edge affects two degrees. Degrees above $C\Lambda/q_i$ may
+be omitted for analysis because a union bound rules out any such survivor with the stated
+confidence. At smaller scales all remaining weights are polynomial in $\Lambda$.
+Remaining degrees only decrease, proving \eqref{eq:est-large-degrees}
+at $i+1$. All edges avoiding these high degrees meet the fixed cover
+of size $2r$ and hence number at most $2rD_{i+1}$. This gives the
+edge-count induction with a uniform constant. In the other direction,
+a positive degree below $D/4$ fails the third test with probability
+$e^{-\Omega(q_iD)}$. There are $O(rD)$ such vertices and again each
+edge affects two tests, so at most $rD^{-12}$ are wrongly removed.
+
+\paragraph{Step 3: accuracy of each increment.}
+We compare with truncated graphs on which all quantities are bounded.
+For analysis delete from $H'$ the
+vertices of degree above $D^\psi$, for a small fixed $\psi>0$, and delete
+from the active candidate graph the vertices of degree above $D$. Use the
+same inclusion indicators on every edge shared with the original
+graphs. A sampled score can change only within the fixed
+subgraph radius of a vertex deleted from the reference graph. By Lemma~\ref{lem:est-censor}
+there are at most $C_MrD^{-\psi M}$ such roots for any fixed $M$. Deleted
+vertices of the candidate graph and their neighbors number at most $2rD^{-12}$ by
+\eqref{eq:est-large-degrees}. Each remaining exceptional root has
+at most $D$ candidate neighbors. Outside these $O(rD^{-12})$ vertices of the candidate graph
+(take $\psi M>14$), the neighbor list and every sampled score on it agree
+in the two graphs. Thus both $\hg_i(v)$ and its true target $g_i(v)$
+agree, for every realization of the common indicators.
+
+On the restricted graphs a score $\hh_i(w)$ has magnitude at most
+$O(D^{\psi K}q_i^{-K})$ for a constant $K$ depending on the subgraph
+types. Increasing
+$K$ if needed, its neighborhood contains $O(D^{\psi K})$ marked edges,
+and any marked edge lies in the neighborhoods of $O(D^{\psi K})$ roots.
+The estimate at $v$ is unbiased because the two samples
+use disjoint label sets. Its sum over at most $D$ neighbors depends
+on $O(D^{1+\psi K})$ independent indicators. Changing one marked-edge
+indicator changes at most $O(D^{\psi K})$ summands, each of magnitude
+$O(D^{\psi K+\phi(K+1)})$ after division by $q_i$. Changing a candidate-edge
+indicator changes at most one summand. Bounded differences at unscaled
+deviation $D^{-\chi}/a_i$ therefore gives
+\[
+ \Pr\{|a_i(\hg_i(v)-\mathbb{E}[\hg_i(v)])|>D^{-\chi}\}
+ \le 2\exp[-\Omega(D^{1-2\chi-5\psi K-2\phi(K+1)})]\le 2e^{-\sqrt D}
+\]
+for sufficiently small positive $\psi,\phi,\chi$ and large $D_*$. Across all
+vertices of the candidate graph a marked-edge indicator affects at most $O(D^{1+\psi K})$
+estimates, and a candidate-edge indicator at most two. Zero degrees incur
+no error. The concentration bound of Step~1 therefore gives at most
+$rD^{-12}$ additional failures. Together with the excluded vertices
+and incorrect degree removals this gives a set $\calE_i$ of total
+analysis weight at most $rD^{-4}$ by \eqref{eq:est-surrogate}. Outside
+$\calE_i$ the true increment differs from $a_i\,\hg_i(v)$ by at most $D^{-\chi}$.
+
+\paragraph{Step 4: accumulating the loads.}
+Put $\calE=\bigcup_i \calE_i$. Until its first
+exception a vertex has total estimation error at most
+$\sum_i D_i^{-\chi}=O_{\chi,\theta}(D_*^{-\chi})$. Since $h\ge0$, its neighbor
+sum is nonincreasing. The identities $a_i=a_0+\theta\sum_{j<i}a_j$
+and $a_0\sum_w h_w\le\theta$ (since $\sum_w h_w\le n+\gamma r$) give
+$a_i g_i(v)\le\theta(1+\sum_{j<i}a_j g_j(v))$. Before removal the
+earlier load is at most one plus the estimation error. This proves
+both asserted threshold bounds outside $\calE$ for large $D_*$.
+
+If a vertex first fails at scale $D_i$, its earlier eligible load is
+at most twice its true load since $c_v\le2h_v$. There are only
+$O_\theta(1+\log D_i)$ stages left. At degree at most $D_j$ each costs
+at most $a_jD_j=\theta A_0$ in eligible load. Larger degrees are
+already bounded in \eqref{eq:est-large-degrees}. Therefore
+\[
+ \sum_{v\in \calE}\wt(v)(1+L_v^c)
+ \le O(r)\sum_i D_i^{-4}(1+\log D_i)+r\sum_i a_iD_i^{-12}
+ \le\gamma r .
+\]
+Exchanging the two endpoints of each active edge gives
+$\sum_{v\in C}|L_v-L_v^c|\le\sum_w|h_w-c_w|L_w^c=O(\gamma r)$ by
+this bound on $\calE$ and \eqref{eq:est-surrogate} elsewhere.
+
+\paragraph{Step 5: vertices of $C$ removed by the degree test.}
+A vertex of $C\setminus \calE$ discarded by the third interval had true
+stage-start eligible degree at most $2(1+O(\gamma))/a_i$ because it
+passed the cumulative-estimate test. Its degree before the third
+interval was at least $D_i/4$. Choosing $\theta A_0$ large gives at
+least $D_i/8$ neighbors in $U$. Charge $a_i$ per such incidence.
+Each discarded vertex costs at least $\theta A_0/8$, whereas the total
+charge is at most $\sum_{u\in U}L_u^c=O_A(r)$. Taking $A_0$ large
+enough bounds the number discarded by $\gamma r$, plus vertices of $\calE$.
+Finally the conditional estimates at all $O(\log n)$ stages hold
+simultaneously by a union bound using Section~\ref{sec:clocks}.
+\end{proof}

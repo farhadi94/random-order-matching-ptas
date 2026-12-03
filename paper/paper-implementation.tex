@@ -1,0 +1,127 @@
+\section{Arbitrary weights and unknown stream length}
+\label{sec:implementation}
+We complete the proof of Theorem~\ref{thm:main}.
+Theorem~\ref{thm:bounded-general} stores a sparse subgraph containing a
+near-optimal matching, under two assumptions: a known stream length
+and integer weights in $[1,W]$. This section recovers a matching from
+the stored subgraph (Section~\ref{sec:recover}), removes the two
+assumptions (Sections~\ref{sec:length} and~\ref{sec:weights}), and
+accounts for space, precision, and running time
+(Section~\ref{sec:space}). Let $b$ be the smallest power of
+two at least $20/\epsilon$ and put $\eta=1/b$.
+
+\subsection{Recovering a matching}\label{sec:recover}
+Use Theorem~\ref{thm:bounded-general} with error $\eta$. On the stored
+integer-weight graph, repeatedly flip a short augmentation, that is, a
+short alternating path or even
+cycle that increases the matching weight. Lemma~\ref{lem:short-local-seed}
+guarantees a feasible augmentation of length $O(W/\eta)$ until the
+matching attains $(1-\eta)$ of the stored optimum. Enumerating all
+such paths and cycles takes polynomial time for fixed $W,\eta$ and
+requires only the edge list, the matching and one candidate at a time.
+At most $Wn$ flips increase the integer weight.
+
+\subsection{Unknown stream length}\label{sec:length}
+For weights in $[1,W]$, put $a=1+\eta/W$. Run parallel copies for
+the prefix-length guesses $N_0=1$ and $N_{i+1}=\lceil aN_i\rceil$,
+for $0\le i\le\lceil\log_a(n^2)\rceil$. Cap each copy's horizon at $n^2$.
+For an input of $m>0$ edges, select the largest guess $N\le m$.
+It satisfies $m\le aN$. Fix an optimum matching $P$. The
+omitted tail contains a hypergeometric number of its edges with mean at
+most $\eta |P|/W$. Except with probability $\delta'$, the omitted tail
+costs at most $2\eta w(P)+O(W\log(2/\delta'))$ in weight, by the
+hypergeometric upper tail and the bound $W$ on each weight. The loss is
+at most $3\eta w(P)$ for $w(P)\ge C W\log(2/\delta')/\eta$ with $C$
+large enough. Below this threshold a parallel buffer of
+$2CnW\log(2/\delta')/\eta$ edges stores the entire input, since
+$|E(G)|\le2n\nu(G)\le2nw(P)$.
+
+Conditional on the edge set of the prefix, its order is uniform, so the
+fixed-length guarantee applies to its own optimum. If the input fits in the
+buffer, decode it directly. Otherwise, return the matching from the largest
+completed prefix. In either case its weight is at least
+$(1-5\eta)w(P)$ after accounting for the prefix loss and the two
+$(1-\eta)$ factors. An empty stream returns the empty matching.
+
+\subsection{Removing the weight bound}\label{sec:weights}
+We use the weight-class reduction of Gupta and Peng~\cite{gp} as in
+random-order streaming~\cite{hw}.
+
+\paragraph{Weight classes and blocks.}
+Class $j\in\mathbb Z$ consists of the
+edges with weights in $[b^j,b^{j+1})$. For each residue $i$ modulo $b$,
+omit classes $j\equiv i\pmod b$. The remaining blocks of $b-1$
+consecutive classes are separated by a factor of $b$ in weight.
+For some choice of $i$, the omitted classes carry at most $w(P)/b$
+of a fixed optimum matching $P$, by averaging.
+
+\paragraph{Running the bounded-weight algorithm on a block.}
+For a block with lower boundary $a$, round weights down to multiples of
+$a/b$. Rounding preserves at least $(1-\eta)w_e$ on every edge, and the
+weights in units of $a/b$ are integers at most $b^b$. Run the bounded-weight
+algorithm on the block's edges in their original order, a uniform
+permutation of that block. Keep the original weight with each retained
+edge for the final comparison.
+
+\paragraph{Bounding the number of live blocks.}
+Track the greatest
+weight $w_{\max}$ seen so far. Discard blocks with upper boundary at
+most $\eta w_{\max}/n$ and ignore later edges in them. This monotone
+cutoff leaves $O_\epsilon(\log(2n))$ nonempty blocks live per residue.
+Each block live at the end has received its entire subsequence. The
+weight of $P$ in discarded blocks is at most $\eta w_{\max}\le\eta w(P)$.
+
+\paragraph{Merging the block matchings.}
+For each residue, merge its block matchings in decreasing block order,
+adding an edge whenever both endpoints are free. An added edge of
+weight $w$ can block at most two edges in each lower block, one per
+endpoint. In the $\ell$th lower block such an edge weighs at most
+$w/b^\ell$. Thus the total rejected weight is at most
+$2/(b-1)$ times the merged weight. For the residue identified by
+averaging, the live blocks contain at least $(1-2\eta)w(P)$ of the
+optimum. Returning the heaviest merged matching, using original weights,
+therefore gives at least
+\[
+     \frac{(1-5\eta)(1-\eta)(1-2\eta)}{1+2/(b-1)}\,w(P)
+          \ \ge\ (1-\epsilon)w(P).
+\]
+
+\subsection{Space, precision, and confidence}\label{sec:space}
+
+\paragraph{Confidence.}
+For each residue at most $\binom n2$ blocks ever contain an input edge.
+Analyze the full subsequence of each block. The blocks live at the end
+depend only on the unordered input. A union bound over all blocks,
+$O_\epsilon(\log n)$ prefix lengths and $O_\epsilon(\log n)$ stages per
+copy gives $\log(1/\delta')=O_\epsilon(\Lambda)$ for each failure event.
+It suffices to specify confidence by $\lceil\log_2(1/\delta)\rceil$.
+
+\paragraph{Space.}
+Each copy stores a fixed number of subgraphs and per-vertex arrays.
+Enforce a deterministic space bound by capping every $O(r)$ subgraph
+at its bound with $n$ in place of $r$. The parallel full-input buffer
+has capacity $O_\epsilon(n\Lambda^{C_\epsilon})$. An overflowing
+copy is discarded. The empty matching is always an admissible output.
+
+\paragraph{Precision.}
+Choose rational fixed parameters and dyadic sampling rates within a
+factor of two of the specified rates, respecting the equal lengths of
+the first two intervals of each stage. Use the actual probabilities in
+the estimates. Each relative interval length takes $O_\epsilon(\log n)$
+bits. Within a stage, a subgraph count is polynomial in $n$ and its
+inverse-probability weights are bounded powers of the same rational
+number. Including the fixed coefficients and geometric stage multipliers,
+the boundary times and cumulative loads over $O_\epsilon(\log n)$
+stages have polylogarithmic bit length. Enumerate one rooted subgraph
+at a time. The local price computation uses a fixed number of rational
+steps.
+
+\paragraph{Randomness and running time.}
+A binomial draw uses at most $n^2$ rational coin flips.
+Rejection sampling for a coin of bias $a/d$ draws a uniform integer
+in $[d]$ with probability at least $1/2$ per attempt. Truncating
+each of polynomially many draws after $O_\epsilon(\log(n/\delta))$
+attempts gives polynomial worst-case time within the failure budget.
+Each original edge uses $O(B+\log n)$ bits and each matching weight
+can be summed exactly in $O(nB+\log n)$ bits. Summing over live
+copies yields the space bound in Theorem~\ref{thm:main}.

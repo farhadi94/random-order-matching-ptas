@@ -1,0 +1,544 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype}
+\usepackage{booktabs,enumitem,float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={A One-Pass Approximation Scheme for Maximum-Weight Matching in Random-Order Streams},pdfauthor={Alireza Farhadi, Mohammadtaghi Hajiaghayi, Mohammad Mahdavi}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{claim}[theorem]{Claim}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Boxed algorithm float.
+\floatstyle{boxed}
+\newfloat{algobox}{t}{loa}
+\floatname{algobox}{Algorithm}
+
+% Notation.
+\newcommand{\Ball}{\mathrm{Ball}}
+\newcommand{\wt}{\mathrm{wt}}
+\newcommand{\VC}{Z_{\mathrm{vc}}}
+\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\cutpoly}{\operatorname{cut}}
+\newcommand{\hh}{\widehat h}
+\newcommand{\hg}{\widehat g}
+\newcommand{\Jhat}{\widehat J}
+\newcommand{\Stil}{\widetilde S}
+\newcommand{\calE}{\mathcal E}
+\newcommand{\calL}{\mathcal L}
+\newcommand{\calT}{\mathcal T}
+
+\setlength{\emergencystretch}{2em}
+\title{A One-Pass Approximation Scheme for\\Maximum-Weight Matching in Random-Order Streams}
+\author{Alireza Farhadi$^{1}$ \qquad Mohammadtaghi Hajiaghayi$^{2}$ \qquad Mohammad Mahdavi$^{2}$\\[3pt]
+{\small $^{1}$Profound \qquad $^{2}$University of Maryland, College Park}}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study maximum-weight matching in the random-order streaming model,
+where the edges of an $n$-vertex graph arrive one at a time in a
+uniformly random order. We give a randomized one-pass approximation
+scheme: for every fixed $\epsilon>0$, the algorithm returns a matching
+of weight at least $(1-\epsilon)$ times the optimum with high
+probability. For word-sized weights and inverse-polynomial failure
+probability, it uses near-linear space in $n$ on general graphs. For
+arbitrary positive rational weights, the space bound accounts for their
+binary encoding. Neither the
+stream length nor the range of the weights is needed in advance.
+
+The algorithm uses a short prefix of the stream to decide which future
+edges to keep, and thereby builds a sparse subgraph that contains a
+near-optimal matching. The main difficulty is that each round of this
+process needs information about edges that earlier rounds have selected
+but that have yet to arrive. Our key technical tool is a sampling lemma
+that retains a sparse graph containing a large matching on a set of
+vertices that is defined only by local information in this partially
+observed subgraph. On bipartite graphs we use the lemma to find many
+disjoint edges that violate the constraints of the matching dual; on
+general graphs a random bipartition exposes short augmenting paths and
+cycles along which the current matching can be improved.
+\end{abstract}
+
+\section{Introduction}
+Maximum matching is one of the central problems of graph streaming. In
+the \emph{semi-streaming} model~\cite{fkmsz}, the edges of an
+$n$-vertex graph arrive one at a time, and the algorithm must produce
+its answer after a single pass using $n\cdot\poly\log n$ bits of
+space. This is enough to store a matching, but far too little to store
+a dense graph.
+
+For adversarial edge order, greedily maintaining a maximal matching
+gives a $1/2$-approximation for unweighted matching. Assadi, Jiang, and
+Xiang~\cite{ajx} proved that this ratio is optimal for randomized
+one-pass semi-streaming algorithms, even on bipartite graphs with a
+perfect matching. We consider the model in which the adversary chooses
+the graph and its edges arrive in a \emph{uniformly random order}.
+In this model every prefix of the stream is a uniform sample
+of the graph, and a line of work
+\cite{kmm,fhmrr,gkms,bernstein,ab,hw} has shown that one pass can
+indeed do much better than $1/2$. For unweighted graphs, Bernstein
+obtained a $(2/3-\epsilon)$-approximation~\cite{bernstein}, and Assadi
+and Behnezhad improved the ratio to $2/3+\epsilon_0$ for an absolute
+constant $\epsilon_0>0$~\cite{ab}. For weighted graphs, Hashemi and
+Wrzos-Kaminska obtained a $(2/3-\epsilon)$-approximation~\cite{hw}.
+
+These results leave open the most basic question about the model:
+\begin{quote}
+\emph{Can a single pass over a random-order stream compute a
+$(1-\epsilon)$-approximate maximum matching in semi-streaming space,
+for every fixed $\epsilon>0$?}
+\end{quote}
+We answer this question affirmatively, for weighted general graphs.
+Throughout, $\nu_w(G)$ denotes the maximum weight of a matching in $G$
+and $\nu(G)$ its maximum cardinality.
+
+\begin{theorem}[Main result]\label{thm:main}
+Let $G$ be a simple graph on a known vertex set $[n]$, with $n\ge 2$
+and positive rational edge weights. Its edges arrive in a uniformly
+random order. For every fixed $0<\epsilon<1$ and every $0<\delta<1$,
+a randomized one-pass algorithm returns a matching $M$
+satisfying
+\[
+             \Pr\big[w(M)\ge(1-\epsilon)\nu_w(G)\big]\ge1-\delta.
+\]
+The algorithm uses $O_\epsilon(n\Lambda^{C_\epsilon}(B+\Lambda))$
+bits, where $\Lambda=1+\log(2n/\delta)$ and $B$ is the maximum width
+of a numerator or denominator in the binary input ($B=1$ on the empty
+input). The algorithm
+requires neither the stream length nor bounds on the weights in advance.
+Its running time is polynomial in $n,B,\Lambda$ for fixed $\epsilon$.
+\end{theorem}
+
+\subsection{Related work}\label{sec:related}
+\paragraph{One pass, adversarial order.}
+The semi-streaming model was introduced by Feigenbaum, Kannan,
+McGregor, Suri, and Zhang~\cite{fkmsz}, who observed that a maximal
+matching gives a $1/2$-approximation for unweighted matching. For
+weighted matching, Paz and Schwartzman gave a
+$(1/2-\epsilon)$-approximation~\cite{ps}. For unweighted bipartite graphs, earlier upper bounds
+on the achievable ratio include $2/3$~\cite{gkk} and
+$1/(1+\ln 2)$~\cite{kapralov}. Assadi, Jiang, and Xiang~\cite{ajx}
+rule out every fixed $(1/2+\gamma)$-approximation, $\gamma>0$, with
+constant success probability.
+
+\paragraph{One pass, random order.}
+Konrad, Magniez, and Mathieu were the first to beat $1/2$ in
+random-order streams~\cite{kmm}. Farhadi, Hajiaghayi, Mai, Rao, and
+Rossi improved the ratio substantially~\cite{fhmrr}, and Gamlath, Kale,
+Mitrovi\'c, and Svensson beat $1/2$ for weighted
+matching~\cite{gkms}. Bernstein obtained a $(2/3-\epsilon)$-approximation for
+unweighted matching~\cite{bernstein}. Assadi and Behnezhad then broke the $2/3$
+barrier with a $(2/3+\epsilon_0)$-approximation~\cite{ab}, and Hashemi
+and Wrzos-Kaminska extended the $2/3-\epsilon$ guarantee to weighted
+graphs~\cite{hw}. Our result closes this line of work for every fixed
+$\epsilon$. The dependence of our space bound on $\epsilon$ cannot be
+improved to $n\cdot\poly(\epsilon^{-1},\log n)$: for
+$\epsilon_n=\Theta(1/\log n)$ chosen as in~\cite{ab}, even unweighted
+bipartite matching requires $n^{1+\Omega(1/\log\log n)}$ space for a
+$(1-\epsilon_n)$-approximation.
+
+\paragraph{Multiple passes.}
+A $(1-\epsilon)$-approximation was previously known only with more
+than one pass, even in adversarial order: the number of passes depends
+on $\epsilon$ but not on $n$~\cite{mcgregor,ag,fmu}.
+Theorem~\ref{thm:main} shows that under random arrivals a single pass
+suffices.
+
+\paragraph{Tools.}
+We build on three standard ingredients. Local algorithms that compute
+near-optimal matchings on bounded-degree graphs go back to Nguyen and
+Onak~\cite{no}. Short weighted augmentations are a classical tool for
+approximate weighted matching~\cite{pettie-sanders}. The reduction
+from arbitrary weights to bounded integer weights by weight classes is
+due to Gupta and Peng~\cite{gp} and was used in random-order streams
+by~\cite{hw}.
+
+\subsection{Technical overview}\label{sec:overview}
+\paragraph{Why a uniform sample is not enough.}
+A random-order stream hands the algorithm a uniform sample of the
+graph in every prefix, so the most naive strategy is to store a
+uniform sample of $n\cdot\poly\log n$ edges. This can lose half of the
+optimum. Take $K_{k,k}$ and attach a private leaf to each of its
+$2k$ vertices. The leaf edges form a matching of size $2k$, but a
+uniform sample of $O(k\log^c k)$ edges contains only $O(\log^c k)$ leaf
+edges in expectation for fixed $c$. With $t$ leaf edges in the sample,
+its matching number is at most $k+t/2$. The algorithm must therefore
+decide \emph{which} edges are worth keeping, and it must do so before
+most of them have arrived.
+
+\paragraph{The framework: learn in a short prefix, collect in the suffix.}
+For this overview, suppose that the stream length is known and that
+the weights are integers in $[1,W]$ for a fixed $W$. The algorithm
+maintains a sparse subgraph $H$ of the input, initially empty. It
+never decides about an edge by looking at the edge in hindsight.
+Instead, during a short \emph{training prefix} it fixes a sequence of
+\emph{selection rules}, each of which assigns a retention probability
+to every edge that arrives later. The subgraph $H$ is the set of
+edges selected by the rules fixed so far. At any time the algorithm
+stores the edges of $H$ that have already arrived, together with the
+rules that will select the rest.
+
+Each new rule is designed to add edges that increase the matching
+weight of $H$. Since $\nu_w(H)\le\nu_w(G)$, a constant number of rules
+with constant relative progress suffices. The catch is that a new rule
+should depend on $H$, and most of $H$ lies in the future: only its
+rules are known. The three ideas below show which edges to add, how
+to add them without seeing $H$, and how to handle general graphs.
+\paragraph{Idea 1: Which edges would help? Dual prices and a potential.}
+Suppose first that the input is bipartite. By LP duality for bipartite
+matching, $H$ admits vertex prices (a fractional weighted vertex
+cover) of total cost $\nu_w(H)$ with $y_u+y_v\ge w_{uv}$ on every edge
+of $H$. If $\nu_w(H)$ is far below the optimum, then many edges of an
+optimum matching must violate these constraints. The natural plan is
+to add violated edges to $H$. However, adding violated edges need not
+immediately increase $\nu_w(H)$, since a different price vector may
+cover them at the same cost (Figure~\ref{fig:prices} shows an
+example of prices and violated edges). We therefore measure progress by a
+smoothed version of the dual: we add a quadratic penalty on violations
+and a small quadratic regularizer on the prices, and use the minimum of
+this objective as a \emph{potential}. Adding a matching of edges with
+large violations forces the potential up by an amount proportional to
+the size of the matching. The potential is bounded by a constant times
+the optimum, so a constant number of rounds suffices.
+
+The smoothing has a second benefit. On a bounded-degree graph the
+regularized objective is minimized, up to a small error, by a constant
+number of projected gradient steps. Each vertex can therefore
+approximate its price from a bounded-radius neighborhood: the price is
+a \emph{local} function of the graph. Removing a small set of vertices
+from the sparse subgraph $H$ bounds its degree at little cost in
+matching weight.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  pv/.style={circle,draw=black!70,line width=0.6pt,fill=pfill,inner sep=0pt,minimum size=15pt},
+  he/.style={line width=1.6pt,black!75},
+  ve/.style={line width=1.5pt,viol,densely dashed},
+  wl/.style={fill=white,inner sep=1.2pt,text=black}]
+\definecolor{pfill}{HTML}{CDE7F7}
+\definecolor{viol}{HTML}{D55E00}
+\node[pv] (l1) at (0,3.2) {$2$};
+\node[pv] (l2) at (0,1.9) {$1$};
+\node[pv] (l3) at (0,0.6) {$0$};
+\node[pv] (r1) at (4.2,3.8) {$1$};
+\node[pv] (r2) at (4.2,2.5) {$2$};
+\node[pv] (r3) at (4.2,1.2) {$0$};
+\node[pv] (r4) at (4.2,-0.1) {$0$};
+\draw[he] (l1) -- node[wl,pos=0.5] {$3$} (r1);
+\draw[he] (l2) -- node[wl,pos=0.72] {$2$} (r1);
+\draw[he] (l2) -- node[wl,pos=0.6] {$3$} (r2);
+\draw[he] (l3) -- node[wl,pos=0.6] {$2$} (r2);
+\draw[ve] (l1) -- node[wl,pos=0.9,text=viol] {$4$} (r3);
+\draw[ve] (l3) -- node[wl,pos=0.5,text=viol] {$3$} (r4);
+\node[anchor=east] at (-0.45,3.2) {$u_1$};
+\node[anchor=east] at (-0.45,1.9) {$u_2$};
+\node[anchor=east] at (-0.45,0.6) {$u_3$};
+\node[anchor=west] at (4.65,3.8) {$v_1$};
+\node[anchor=west] at (4.65,2.5) {$v_2$};
+\node[anchor=west] at (4.65,1.2) {$v_3$};
+\node[anchor=west] at (4.65,-0.1) {$v_4$};
+% explanations
+\draw[he] (6.3,3.5) -- (7.1,3.5);
+\node[anchor=west,align=left,text width=6.2cm] at (7.25,3.5)
+  {edge of $H$: covered, $y_u+y_v\ge w_{uv}$};
+\draw[ve] (6.3,2.6) -- (7.1,2.6);
+\node[anchor=west,align=left,text width=6.2cm] at (7.25,2.6)
+  {optimum edge outside $H$: violated};
+\node[anchor=west,align=left,text width=7.2cm] at (6.3,1.2)
+  {$u_1v_3$:\ \ deficit $4-(2+0)=2$\\[2pt]
+   $u_3v_4$:\ \ deficit $3-(0+0)=3$\\[4pt]
+   total price $=6=\nu_w(H)$};
+\end{tikzpicture}
+\caption{Dual prices show which edges are missing (Idea~1). The number
+in a vertex is its price and the number on an edge is its weight. The
+prices cover every edge of the current subgraph $H$ and their total
+equals $\nu_w(H)$. Edges of an optimum matching that are not in $H$
+can violate the dual constraints. Adding a matching of edges with
+large deficit forces the potential up. A violated edge is recognized
+from the prices of its endpoints alone: for instance, $u_3v_4$ joins
+two vertices of price at most $0$ and has weight above $0+0$. This is
+the form of the price-threshold tests in Idea~2.}
+\label{fig:prices}
+\end{figure}
+
+\paragraph{Idea 2: How can we find those edges in one pass? Sampling
+on a locally defined vertex set.}
+We round the two endpoint prices to a fixed grid. Some pair of grid
+thresholds identifies many disjoint edges whose weights exceed the sum
+of the thresholds. It thus suffices to solve the following problem for
+each pair of thresholds: \emph{keep a sparse set of future edges that
+contains a large matching among the vertices whose price is below a
+threshold}. The obstacle is that when a candidate edge arrives, its
+endpoints' prices may still depend on unseen edges of $H$, so the
+algorithm cannot simply test the endpoints.
+
+Our sampling lemma (Lemma~\ref{lem:acquire}) overcomes this obstacle
+using only an \emph{estimate} of how many eligible neighbors each
+vertex has. Since eligibility is local, it can be written in terms of
+counts of constant-size subgraphs of $H$, and such counts can be
+estimated from a sample of $H$ that arrives during training. The
+algorithm then processes degree scales from high to low. At each
+scale it raises the sampling probability of all edges between
+still-active vertices, and it deactivates a vertex once it has
+accumulated nearly unit \emph{load} from its eligible neighbors: such a
+vertex is expected to receive about one sampled edge to an eligible
+neighbor, so its incident edges have received enough sampling
+probability. Most edges of any fixed matching
+on the eligible vertices either meet such a saturated vertex or remain
+in a sparse graph that can be stored in full. Sampling from the
+resulting edge probabilities preserves a constant fraction of the
+matching. Sections~\ref{sec:sampling} and~\ref{sec:estimation} prove
+the sampling lemma.
+
+\paragraph{Idea 3: Why does a random bipartition suffice for general
+graphs?}
+Duality fails in general graphs, so we reduce to the bipartite case by
+coloring each vertex independently with one of two colors and keeping
+only the edges that cross the bipartition. Used naively, this loses
+half the weight of a fixed matching in expectation. We instead start
+with a locally computed matching $M$ that is close to optimal in $H$
+and use the bipartition only to \emph{improve} $M$
+(Figure~\ref{fig:cut}). If $M$ is far from optimal in the input, its
+symmetric difference with an optimum matching contains many disjoint
+\emph{short augmentations}: alternating paths and cycles of constant
+length whose flip increases the weight. Each of them lies entirely
+across a random bipartition with constant probability. We keep the
+edges of $M$ that do not cross the bipartition and reserve their
+endpoints. The augmentations that cross entirely avoid the reserved
+vertices, so all of them live in the remaining bipartite graph, where
+the price argument applies. Since $M$ is computed by a local rule, the
+set of non-reserved vertices is again locally defined, which is exactly
+the setting of the sampling lemma. Section~\ref{sec:paper-reduction}
+gives the iteration.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+  v/.style={circle,draw=black!70,line width=0.6pt,fill=white,inner sep=0pt,minimum size=7.5pt},
+  vr/.style={v,fill=vred},
+  vb/.style={v,fill=vblue},
+  sr/.style={rectangle,draw=black,line width=1pt,fill=vred,inner sep=0pt,minimum size=7.5pt},
+  sb/.style={rectangle,draw=black,line width=1pt,fill=vblue,inner sep=0pt,minimum size=7.5pt},
+  m/.style={line width=2.4pt,black!85},
+  opt/.style={line width=1.3pt,popt,densely dashed},
+  off/.style={line width=1.1pt,black!28,densely dashed},
+  hl/.style={line width=13pt,line cap=round,line join=round,hlcol}]
+\definecolor{vred}{HTML}{E69F00}
+\definecolor{vblue}{HTML}{56B4E9}
+\definecolor{popt}{HTML}{009E73}
+\definecolor{hlcol}{HTML}{FFF2B3}
+% coordinates of the three components
+\newcommand{\coords}{
+  \coordinate (a1) at (0.3,3.4); \coordinate (a2) at (1.7,4.0);
+  \coordinate (a3) at (3.1,3.4); \coordinate (a4) at (4.5,4.0);
+  \coordinate (u1) at (0,1.5); \coordinate (u2) at (1.1,2.1); \coordinate (u3) at (2.2,1.5);
+  \coordinate (u4) at (3.3,2.1); \coordinate (u5) at (4.4,1.5); \coordinate (u6) at (5.5,2.1);
+  \coordinate (x1) at (0.3,-0.3); \coordinate (x2) at (1.7,0.3);
+  \coordinate (x3) at (3.1,-0.3); \coordinate (x4) at (4.5,0.3);}
+% ---------- panel (a)
+\begin{scope}
+\coords
+\draw[opt] (a1)--(a2); \draw[m] (a2)--(a3); \draw[opt] (a3)--(a4);
+\draw[opt] (u1)--(u2); \draw[m] (u2)--(u3); \draw[opt] (u3)--(u4); \draw[m] (u4)--(u5); \draw[opt] (u5)--(u6);
+\draw[opt] (x1)--(x2); \draw[m] (x2)--(x3); \draw[opt] (x3)--(x4);
+\foreach \n in {a1,a2,a3,a4,u1,u2,u3,u4,u5,u6,x1,x2,x3,x4}{\node[v] at (\n) {};}
+\node[anchor=west] at (4.8,3.75) {$A_1$};
+\node[anchor=west] at (5.75,1.85) {$A_2$};
+\node[anchor=west] at (4.8,0.05) {$A_3$};
+\node at (2.75,-1.15) {(a) short augmentations in $M\mathbin\triangle P$};
+\end{scope}
+% ---------- panel (b)
+\begin{scope}[shift={(8.6,0)}]
+\coords
+\draw[hl] (a1)--(a2)--(a3)--(a4);
+\draw[opt] (a1)--(a2); \draw[m] (a2)--(a3); \draw[opt] (a3)--(a4);
+\draw[off] (u1)--(u2); \draw[m] (u2)--(u3); \draw[off] (u3)--(u4); \draw[m] (u4)--(u5); \draw[opt] (u5)--(u6);
+\draw[off] (x1)--(x2); \draw[m] (x2)--(x3); \draw[opt] (x3)--(x4);
+\node[vr] at (a1) {}; \node[vb] at (a2) {}; \node[vr] at (a3) {}; \node[vb] at (a4) {};
+\node[vr] at (u1) {}; \node[sb] at (u2) {}; \node[sb] at (u3) {}; \node[vr] at (u4) {}; \node[vb] at (u5) {}; \node[vr] at (u6) {};
+\node[vr] at (x1) {}; \node[vr] at (x2) {}; \node[vb] at (x3) {}; \node[vr] at (x4) {};
+\node[anchor=west] at (4.8,3.75) {$A_1$: exposed};
+\node[anchor=north,align=center] at (1.65,1.25) {reserved};
+\node[anchor=north,align=center] at (0.75,-0.35) {not crossing};
+\node at (2.75,-1.15) {(b) after a random bipartition};
+\end{scope}
+% ---------- legend
+\begin{scope}[shift={(-0.2,-2.0)}]
+\draw[m] (0,0)--(0.7,0); \node[anchor=west] at (0.8,0) {current matching $M$};
+\draw[opt] (4.2,0)--(4.9,0); \node[anchor=west] at (5.0,0) {optimum matching $P$};
+\node[vr] at (8.6,0) {}; \node[vb] at (8.95,0) {}; \node[anchor=west] at (9.15,0) {eligible vertex (two colors)};
+\node[sb] at (13.7,0) {}; \node[anchor=west] at (13.9,0) {reserved vertex};
+\end{scope}
+\end{tikzpicture}
+\caption{Why a random bipartition suffices (Idea~3). (a)~If the current
+matching $M$ is far from optimal, $M\mathbin\triangle P$ contains many
+disjoint short augmentations; three are shown. (b)~Each vertex receives
+one of two colors. Only crossing edges are used. The monochromatic
+edge of $M$ in $A_2$ is kept and its endpoints are reserved, which
+hides $A_2$; one edge of $P$ in $A_3$ does not cross, which hides
+$A_3$. All edges of $A_1$ cross, so $A_1$ survives: it uses only
+eligible vertices and lies in a bipartite graph that is disjoint from
+the reserved part of $M$. Each short augmentation survives with
+constant probability, so a constant fraction of them does.}
+\label{fig:cut}
+\end{figure}
+
+\paragraph{Removing the assumptions.}
+Section~\ref{sec:implementation} removes the two simplifying
+assumptions. For an unknown stream length, we run copies of the
+algorithm on geometrically increasing guesses of the length. For
+arbitrary weights, we partition the edges into geometric weight
+classes, run the bounded-weight algorithm on blocks of consecutive
+classes, and merge the resulting matchings greedily from the heaviest
+block to the lightest.
+
+\paragraph{The algorithm in one page.}
+Algorithm~\ref{alg:overview} summarizes the bounded-weight algorithm.
+The terms \emph{trimming}, \emph{local rule}, and \emph{selection rule}
+are defined in Section~\ref{sec:prelim}.
+
+\begin{algobox}[!tb]
+\small
+\textbf{Input:} a random-order stream of edges with integer weights in
+$[1,W]$ and known length; accuracy $\epsilon$.\\
+\textbf{Maintained:} a sparse subgraph $H$, given by the stored edges
+and the selection rules fixed so far. Initially $H=\varnothing$.
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt,topsep=3pt]
+\item \textbf{Phases.} Repeat for a constant number of phases, all
+inside the training prefix:
+  \begin{enumerate}[leftmargin=1.4em,itemsep=1pt,topsep=1pt,label=(\alph*)]
+  \item \emph{Trim.} Sample the edges of $H$, delete the endpoints of
+  the sample, and delete the vertices whose remaining degree exceeds a
+  cutoff. Call the result $H_0$.
+  \item \emph{Local matching and random bipartition.} Fix the random
+  bits of a local rule that computes a near-optimal matching $M$ of
+  $H_0$, and color each vertex independently with one of two colors.
+  Reserve the endpoints of the monochromatic edges of $M$; all other
+  vertices are \emph{eligible}. These choices determine the eligible
+  set $F$ even though some edges of $H$ have yet to arrive.
+  \item \emph{Rounds.} Keep the bipartition and $F$ fixed for a
+  constant number of rounds. In each round, trim the current subgraph
+  afresh, reevaluate the eligibility rule on this trim, and compute
+  local vertex prices. For each pair of price thresholds on a fixed
+  grid, apply Algorithm~\ref{alg:sample} to the remaining crossing edges
+  outside $H$ whose weight exceeds the sum of the thresholds by the
+  prescribed margin. The local test accepts eligible vertices whose
+  prices are at most their thresholds. Add the new rules to $H$.
+  \end{enumerate}
+\item \textbf{Every arrival.} Apply the rules already fixed, in the
+order in which they were created. If some rule keeps the edge, store
+one copy together with the identities of the rules that selected it.
+\item \textbf{Output.} On the stored graph, start from the empty
+matching and repeatedly flip a short augmentation until none remains.
+\end{enumerate}
+\caption{The bounded-weight algorithm (overview). A parallel buffer
+handles inputs small enough to be stored in full.}
+\label{alg:overview}
+\end{algobox}
+
+\subsection{Organization}
+Section~\ref{sec:prelim} fixes notation and the basic conventions for
+random-order streams. Section~\ref{sec:paper-reduction} states the
+sampling lemma and uses it to prove the bounded-weight case
+(Theorem~\ref{thm:bounded-general}). Section~\ref{sec:sampling}
+describes the sampling rule and proves the sampling lemma, assuming two
+estimation statements that are proved in Section~\ref{sec:estimation}.
+Section~\ref{sec:implementation} handles arbitrary weights, unknown
+stream length, and the space and time bounds, completing the proof of
+Theorem~\ref{thm:main}.
+
+\input{paper-prelim}
+\input{paper-reduction}
+\input{paper-sampling}
+\input{paper-estimation}
+\input{paper-implementation}
+
+\section*{AI use and formal verification}
+AI models from OpenAI and Anthropic assisted with the literature
+search, proof development and checking, writing, and Lean formalization.
+Theorem~\ref{thm:main} is fully verified in Lean, including the
+success probability, running time, and peak space of the one-pass algorithm.
+The formal proofs are available at
+\url{https://github.com/farhadi94/random-order-matching-ptas}.
+
+\begin{thebibliography}{99}
+\bibitem{bernstein}
+Aaron Bernstein.
+\href{https://doi.org/10.4230/LIPIcs.ICALP.2020.12}{Improved bounds for matching in random-order streams}.
+In \emph{ICALP}, 2020.
+\bibitem{ab}
+Sepehr Assadi and Soheil Behnezhad.
+\href{https://doi.org/10.4230/LIPIcs.ICALP.2021.19}{Beating two-thirds for random-order streaming matching}.
+In \emph{ICALP}, 2021.
+\bibitem{hw}
+Diba Hashemi and Weronika Wrzos-Kaminska.
+\href{https://doi.org/10.4230/LIPIcs.APPROX/RANDOM.2024.16}{Weighted matching in the random-order streaming and robust communication models}.
+In \emph{APPROX/RANDOM}, 2024.
+\bibitem{no}
+Huy N. Nguyen and Krzysztof Onak.
+\href{https://doi.org/10.1109/FOCS.2008.81}{Constant-time approximation algorithms via local improvements}.
+In \emph{FOCS}, 2008.
+\bibitem{gp}
+Manoj Gupta and Richard Peng.
+\href{https://arxiv.org/abs/1304.0378}{Fully dynamic $(1+\epsilon)$-approximate matchings}.
+In \emph{FOCS}, 2013.
+\bibitem{fkmsz}
+Joan Feigenbaum, Sampath Kannan, Andrew McGregor, Siddharth Suri, and Jian Zhang.
+On graph problems in a semi-streaming model.
+\emph{Theoretical Computer Science}, 348(2--3):207--216, 2005.
+\bibitem{gkk}
+Ashish Goel, Michael Kapralov, and Sanjeev Khanna.
+On the communication and streaming complexity of maximum bipartite matching.
+In \emph{SODA}, 2012.
+\bibitem{kapralov}
+Michael Kapralov.
+\href{https://arxiv.org/abs/2103.11669}{Space lower bounds for approximating maximum matching in the edge arrival model}.
+In \emph{SODA}, 2021.
+\bibitem{ajx}
+Sepehr Assadi, Max Jiang, and Mars Xiang.
+\href{https://arxiv.org/abs/2607.14656}{Semi-streaming matching in a single pass II: Greedy is optimal}.
+arXiv:2607.14656, 2026.
+\bibitem{kmm}
+Christian Konrad, Fr\'ed\'eric Magniez, and Claire Mathieu.
+Maximum matching in semi-streaming with few passes.
+In \emph{APPROX/RANDOM}, 2012.
+\bibitem{fhmrr}
+Alireza Farhadi, Mohammad Taghi Hajiaghayi, Tung Mai, Anup Rao, and Ryan A. Rossi.
+\href{https://arxiv.org/abs/1912.10497}{Approximate maximum matching in random streams}.
+In \emph{SODA}, 2020.
+\bibitem{gkms}
+Buddhima Gamlath, Sagar Kale, Slobodan Mitrovi\'c, and Ola Svensson.
+\href{https://arxiv.org/abs/1811.02760}{Weighted matchings via unweighted augmentations}.
+In \emph{PODC}, 2019.
+\bibitem{ps}
+Ami Paz and Gregory Schwartzman.
+\href{https://arxiv.org/abs/1702.04536}{A $(2+\epsilon)$-approximation for maximum weight matching in the semi-streaming model}.
+In \emph{SODA}, 2017.
+\bibitem{mcgregor}
+Andrew McGregor.
+Finding graph matchings in data streams.
+In \emph{APPROX/RANDOM}, 2005.
+\bibitem{ag}
+Kook Jin Ahn and Sudipto Guha.
+Linear programming in the semi-streaming model with application to the maximum matching problem.
+\emph{Information and Computation}, 222:59--79, 2013.
+\bibitem{fmu}
+Manuela Fischer, Slobodan Mitrovi\'c, and Jara Uitto.
+Deterministic $(1+\epsilon)$-approximate maximum matching with $\mathrm{poly}(1/\epsilon)$ passes in the semi-streaming model and beyond.
+In \emph{STOC}, 2022.
+\bibitem{pettie-sanders}
+Seth Pettie and Peter Sanders.
+A simpler linear time $2/3-\epsilon$ approximation for maximum weight matching.
+\emph{Information Processing Letters}, 91(6):271--276, 2004.
+\end{thebibliography}
+\end{document}

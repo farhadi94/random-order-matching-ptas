@@ -1,0 +1,429 @@
+\section{Matching with bounded integer weights}\label{sec:paper-reduction}
+In this section and the next two, we assume that the stream length is
+known and that the weights are integers in $[1,W]$ for a fixed $W$.
+The goal is Theorem~\ref{thm:bounded-general}: one pass suffices to
+store a sparse subgraph that contains a $(1-\epsilon)$-approximate
+matching. The proof has three parts.
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=4pt]
+\item Section~\ref{sec:acquire-statement} states the \emph{sampling
+lemma}, the main technical tool. Its proof occupies
+Sections~\ref{sec:sampling} and~\ref{sec:estimation}.
+\item Section~\ref{sec:eligible} treats the bipartite problem
+restricted to an eligible vertex set, using dual prices and a
+potential (Lemma~\ref{lem:weighted-eligible-progress}).
+\item Section~\ref{sec:cut} reduces general graphs to this bipartite
+problem by a random bipartition, using the short augmentations of
+Section~\ref{sec:short}.
+\end{itemize}
+
+\subsection{The sampling lemma}\label{sec:acquire-statement}
+The sampling lemma addresses the following situation. A sparse
+\emph{reference graph} $H$ has been selected by earlier rules; some of
+its edges have arrived and are stored, and the rest are still to come.
+A local rule on the trimmed graph $H_0$ defines an eligible set $F$,
+which the algorithm cannot yet evaluate. A \emph{candidate graph} $J$
+consists of unseen edges. We want to store a sparse part of $J$ that
+preserves, up to a constant factor, the maximum matching of $J$ among
+the eligible vertices.
+
+\begin{lemma}[Sampling lemma: a matching on eligible vertices]\label{lem:acquire}
+Let $H$ and $J$ be disjoint edge sets, each recognizable on arrival,
+with $|H|\le Ar$ for a fixed $A$ and $\nu(H\cup J)\le r\le n$. Assume
+the following at the start of the call.
+\begin{enumerate}[label=(\roman*),leftmargin=2.2em,itemsep=1pt,topsep=3pt]
+\item Every edge of $H$ that has already arrived is in memory, and all
+edges of $J$ are still unseen.
+\item Conditional on the history and on the identities of the edges
+in $H$ and $J$, the unseen arrival times are independent and uniform
+on the remaining interval.
+\end{enumerate}
+Fix an accuracy $\eta>0$ and any positive upper bound on the fraction
+of the stream that the call may read. Choose a sufficiently small
+constant $p>0$ and any fixed degree cutoff $d$, trim $H$ with
+parameters $p,d$ (Definition~\ref{def:trim}), and let $F$ be the
+eligible set of a local rule fixed in advance
+(Definition~\ref{def:local}).
+
+There is an absolute constant $\beta>0$ with the following property.
+Reading a prefix within the specified time budget suffices to fix a
+selection rule that stores a subgraph $\Jhat\subseteq J$ from the
+subsequent arrivals such that, with probability at least $1-\delta$,
+\[
+              |\Jhat|=O(r),\qquad
+              \nu(\Jhat[F])\ge \beta\,\nu(J[F])-\eta r .
+\]
+\end{lemma}
+
+\begin{remark}[Fine print for Lemma~\ref{lem:acquire}]\label{rem:acquire}
+\begin{enumerate}[label=(\alph*),leftmargin=2.2em,itemsep=1pt,topsep=3pt]
+\item Assumption~(ii) holds for the selection rules of
+Section~\ref{sec:rules}, because their coins can be drawn when the
+rules are fixed.
+\item The guarantee holds when $r$ is above the threshold of
+Section~\ref{sec:small}. For word-sized labels the space is
+$n\log^{O(1)}(2n/\delta)$.
+\item The local rule may depend on $p$ and $d$.
+\item A fixed finite family of tests, possibly with different
+candidate graphs $J$, may share the same initial sample and degree
+cutoff.
+\item The hidden constants and the polylogarithmic exponents may
+depend on all fixed parameters and rules.
+\end{enumerate}
+\end{remark}
+
+\subsection{Short augmentations}\label{sec:short}
+We need two standard facts, which we prove together. First, a matching
+that is far from optimal admits many disjoint short augmentations.
+Second, on a bounded-degree graph, a local rule finds a near-optimal
+matching by repeatedly applying such augmentations. Local matching
+algorithms on bounded-degree graphs go back to Nguyen and
+Onak~\cite{no}; we use the following elementary weighted version.
+
+\begin{lemma}[Short augmentations and a local matching]\label{lem:short-local-seed}
+For each $0<a<1$ there are $L=L(a,W)$ and $c=c(a,W)>0$ with the
+following properties.
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em,itemsep=1pt,topsep=3pt]
+\item Let $M$ and $P$ be matchings with $w(P)-w(M)\ge a\omega$. Then
+$M\mathbin\triangle P$ contains at least $c\omega$ vertex-disjoint
+alternating paths or even cycles of length at most $L$, such that
+flipping any one of them in $M$ gives a matching whose weight is
+larger by at least one.
+\item On any subgraph $G'$ of maximum degree at most $d$, a
+fixed-radius randomized local rule finds a matching of weight at
+least $\nu_w(G')-a\omega$ except with probability
+$\exp(-\Omega_{a,W,d}(r))$. The rule uses a constant number of
+independent random bits per vertex.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Part (1).}
+Put $I=\lceil2W/a\rceil$. On each component of $M\mathbin\triangle P$ with more than $I$ edges
+of $P$, delete every $I$th such edge in path or cyclic order. This costs at most
+$W|P|/I\le a\omega/2$. Each
+remaining component contains at most $2I$ edges of $P$, including
+the one across the starting point of a cycle. Its flip is feasible
+because only $P$-edges were cut. Hence components of positive gain
+account for at least $a\omega/2$, at most $2IW$ apiece. We may take
+$L=4I+1$ and $c=a/(4IW)$. Integrality makes each positive gain
+at least one.
+
+\emph{Part (2): the rule.}
+On $G'$, start with the empty matching. In each round use fresh independent fair
+bits to select vertices. In every component of
+the selected induced subgraph with at most $L+1$ vertices and no
+matching edge leaving it, replace the current edges by a maximum-weight
+matching of the component. Break ties by vertex identifiers. This
+rule is local and never decreases weight.
+
+\emph{Part (2): the analysis.}
+While the gap to $\nu_w(G')$ exceeds $a\omega$, take the disjoint
+augmentations given by part~(1). The closed neighborhood of each
+augmentation
+meets those of only $O_{d,L}(1)$ others, since each such augmentation
+contains a distinct vertex within distance two of its vertex set.
+Greedily keep a constant fraction with disjoint closed neighborhoods.
+For each retained augmentation, with probability at least
+$2^{-(d+1)(L+1)}$ exactly its vertices are selected in its closed
+neighborhood. It is then processed as a component and gains at least
+one. These events are independent. A Chernoff bound gives
+$\Omega_{a,W,d}(\omega)$ gains, except with the claimed probability.
+Since every matching weighs at most $\omega$, a fixed number of
+rounds suffices. Each round looks only a bounded distance to detect
+a small component and its incident matching edges.
+\end{proof}
+
+\subsection{Weighted bipartite matching on eligible vertices}\label{sec:eligible}
+
+\paragraph{Setting.}
+At the start of a phase, let $H$ be the maintained subgraph, with
+$|H|\le Ar$. Trim $H$ as in Definition~\ref{def:trim}: sample its
+edges at rate $p$, delete their endpoints $X$ to obtain $H'$, and
+delete the vertices of $H'$ of degree above $d$ to obtain $H_0$.
+Trimming is cheap: for any fixed $a>0$, taking $p$ small and $d$ large
+gives
+\[
+        \nu_w(H_0)\ge\nu_w(H)-a\omega
+\]
+with high probability. Indeed, each deleted vertex costs at most $W$,
+the number of sampled endpoints is at most twice a binomial count of
+mean $p|H|$, and at most $2Ar/d$ vertices exceed the degree cutoff.
+
+Fix a bipartition of $V$ with crossing edges $E_\times$, and an
+eligible set $F$ defined by a radius-$R$ local rule on $H_0$. As the
+maintained graph $K\supseteq H$ grows, our target subgraph is
+\[
+            S(K)=K[F]\cap E_\times,
+\]
+the crossing edges of $K$ between eligible vertices. The next lemma
+finds a matching in $S(K)$ that is nearly as heavy as any fixed
+\emph{benchmark matching} $Q$ on $F$, even though $F$ can be evaluated
+exactly only after all of $H$ has been seen.
+
+\begin{lemma}[Progress on eligible vertices]\label{lem:weighted-eligible-progress}
+Fix $0<\rho<1/4$ and a benchmark matching $Q$ on $F$ crossing the
+bipartition, chosen without revealing future arrival times.
+Starting from $|K|\le A'r$, a fixed number of sampling rounds produces
+$K'\supseteq K$ with $|K'|=O(r)$. With failure probability at most $\delta$ (including the
+initial sample of $H$),
+\[
+          \nu_w(S(K'))\ge w(Q)-\rho\omega
+\]
+whenever the already
+arrived edges of $Q$ outside the maintained subgraph weigh at most
+$\rho\omega/32$ at every call. The algorithm does not use $Q$. The
+number of rounds depends only on $\rho$ and $W$.
+\end{lemma}
+
+\paragraph{Proof outline.}
+We define a potential $\Phi$ on bipartite graphs, a smoothed version
+of the matching dual, and show that each round in which $S(K)$ is
+still deficient increases $\Phi(S(K))$ by $\Omega(\omega)$. The
+proof has five steps: (1)~basic properties of $\Phi$ and of its
+minimizing prices; (2)~adding a matching of edges with large dual
+violation increases $\Phi$; (3)~the eligible set $F$ can be
+re-evaluated on a fresh trim of the current graph up to a small error
+set $Y$; (4)~a deficient $S(K)$ leaves many benchmark edges with large
+violation; and (5)~a constant number of price-threshold tests, each
+solved by the sampling lemma, captures a constant fraction of them.
+
+\begin{proof}
+Write $\tau=\rho/32$, $\lambda=\rho/8$, $m=\lambda/W$, and $k=1/\tau$.
+
+\paragraph{Step 1: the potential and local prices.}
+On a bipartite graph $\Gamma$ use the potential
+\[
+ \Phi(\Gamma)=\min_{0\le y\le W} f_\Gamma(y),\qquad
+ f_\Gamma(y)=\sum_v\left(y_v+\tfrac m2 y_v^2\right)
+        +\tfrac k2\sum_{uv\in \Gamma}[w_{uv}-y_u-y_v]_+^2,
+ \qquad [x]_+=\max\{x,0\}.
+\]
+We call $y$ a vector of \emph{prices} and $[w_{uv}-y_u-y_v]_+$ the
+\emph{deficit} of $uv$ at $y$: the amount by which the edge violates
+the dual constraint $y_u+y_v\ge w_{uv}$. Thus $f_\Gamma$ is the dual
+objective $\sum_v y_v$ plus a regularizer with parameter $m$ and a
+penalty on deficits with parameter $k$. We use three properties.
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=4pt]
+\item \emph{Upper bound.} By weighted bipartite matching duality there
+is a feasible cover of total price $\nu_w(\Gamma)$, with prices clipped
+at $W$. Thus $\Phi(\Gamma)\le (1+\lambda/2)\nu_w(\Gamma)$.
+\item \emph{Monotonicity.} Adding edges can only increase $\Phi$.
+\item \emph{Stability.} Two graphs agreeing outside $Y\subseteq V$
+have potentials differing by at most $(1+\lambda/2)W|Y|$, by raising
+every price in $Y$ to $W$.
+\end{itemize}
+
+On a graph of maximum degree at most $\Delta$, a local rule computes
+prices $z$ within $\tau$ in supremum norm of the minimizer $y^*$.
+Indeed, start at zero and iterate the projected gradient update
+\[
+ y'_v=\Pi_{[0,W]}\!\left(y_v-\sigma\left(1+my_v-
+                k\sum_{uv\in \Gamma}[w_{uv}-y_u-y_v]_+\right)\right),
+ \qquad \sigma=(m+k\max\{1,\Delta\})^{-1}.
+\]
+With $j$ positive incident deficits the unprojected update has
+diagonal derivative $1-\sigma(m+kj)\ge0$ and off-diagonal derivatives
+of total absolute value $\sigma kj$. By continuity across its linear
+pieces and projection it contracts the supremum norm by $1-\sigma m$.
+The minimizer is a fixed point, so a constant number of local steps
+suffices for fixed $\Delta,\rho,W$. Isolates retain price zero.
+
+Finally, at $y^*$ every edge of $\Gamma$ has deficit at most
+$(1+\lambda)/k$. Indeed an endpoint priced $W$ has no deficit, and at
+any lower price coordinate optimality gives
+$k\sum_{uv\in \Gamma}[w_{uv}-y_u^*-y_v^*]_+\le 1+my_v^*$.
+
+\paragraph{Step 2: violated matchings increase the potential.}
+If $N$ is a matching outside $\Gamma$ with deficit at least $2\tau$ per
+edge at $y^*$, then
+\begin{equation}
+      \Phi(\Gamma\cup N)-\Phi(\Gamma)\ \ge\ (m\tau^2/4)|N|.
+      \label{eq:reduction-price-progress}
+\end{equation}
+Indeed $f_\Gamma(y)\ge\Phi(\Gamma)+(m/2)\|y-y^*\|_2^2$ by strong
+convexity. For each $uv\in N$,
+changing its two coordinates by at least $\tau$ in total absolute
+value costs $m\tau^2/4$ in this quadratic term. Otherwise its new
+edge penalty is at least $k\tau^2/2$. Disjointness lets us sum these
+bounds at any $y$, including the new minimizer.
+
+\paragraph{Step 3: evaluating the old eligibility rule on a fresh trim.}
+One round of Lemma~\ref{lem:acquire} samples and trims the current
+graph $K$, giving a bounded-degree graph $K_0=K-Z$. As for $H_0$, we
+may make $|Z|\le\xi r$ with high probability for any fixed $\xi>0$.
+The eligible set $F$ was defined on the old trimmed graph $H_0$, which
+differs from the part of $H$ inside $K_0$. We therefore re-evaluate
+the rule: on the $H$-edges of $K_0$, delete the original $X$, reapply
+the original degree cutoff $d$, then evaluate the original local rule
+with the same vertex labels. Let $F'$ be the result and
+\[
+           Y=Z\cup(F\mathbin\triangle F')
+\]
+the set of vertices where the two graphs or the two answers may
+differ. We claim that $Y$ is small.
+
+Removing $Z$ from $H'$ changes degrees only at $Z$ and its neighbors.
+The old degree cutoff can thus change incident edges only within
+distance two of $Z$, even when a vertex now falls below the cutoff.
+The radius-$R$ answer can change only within distance $R+2$ of $Z$
+in $H'$.
+Write $\Ball_s^{H'}(v)$ for the closed radius-$s$ ball around $v$ in
+$H'$. Apply Lemma~\ref{lem:est-censor} at the start of the phase,
+before sampling $H$. On its success event, with $s=R+2$,
+\[
+ \sum_v (|\Ball_s^{H'}(v)|-1)^2\le C_{A,p,s}r,\qquad
+ |Y|\le\sum_{v\in Z}|\Ball_s^{H'}(v)|
+       \le (\xi+\sqrt{C_{A,p,s}\xi})r ,
+\]
+where the last step is the Cauchy--Schwarz inequality.
+This holds for every $Z$, including one chosen using later observations.
+Hence $|Y|\le t r$ for any required fixed $t>0$ by choosing $\xi$
+sufficiently small.
+
+We use the graph
+\[
+        \Stil=K_0[F']\cap E_\times
+\]
+as a proxy for $S(K)$: the two agree outside $Y$. All prices $z$ on
+$\Stil$ are local functions on the same bounded-degree graph $K_0$, by
+composition of the rules. Let $y^*$ be the minimizer of $f_{\Stil}$.
+
+\paragraph{Step 4: a deficient graph leaves many edges with a large deficit.}
+Suppose $\nu_w(S(K))<w(Q)-\rho\omega$. Among the edges of $Q$ still
+available, discard those touching $Y$, costing at most $Wt\omega$.
+Altogether the remaining matching weighs at least
+$w(Q)-(\tau+Wt)\omega$. Its total price at $y^*$ is at most
+\[
+ \sum_v y_v^*\le\Phi(\Stil)\le\nu_w(\Stil)+(\lambda/2)\omega
+             \le w(Q)-(\rho-\lambda/2-Wt)\omega .
+\]
+Take $Wt\le\tau$. The total deficit on this matching is then at
+least $3\rho\omega/4$. Deficits below $8\tau=\rho/4$ contribute at most
+$\rho\omega/4$ since $|Q|\le\omega$. As no deficit exceeds $W$, at
+least $\rho\omega/(2W)$ edges have deficit at least $8\tau$. All lie
+outside $K$, since any such edge of $K$ outside $Y$ would be in
+$\Stil$, where every deficit is at most $(1+\lambda)/k<8\tau$.
+
+\paragraph{Step 5: price-threshold tests and the sampling lemma.}
+Take the grid of step $\tau$ on $[0,W]$, including $W$. For each
+pair of grid values $(\pi_L,\pi_R)$ define the following
+\emph{test}.
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=4pt]
+\item A left endpoint is eligible for the test if it belongs to $F'$
+and has $z$-price at most $\pi_L$; a right endpoint is eligible if it
+belongs to $F'$ and has $z$-price at most $\pi_R$.
+\item The candidate graph consists of the crossing edges outside $K$
+of weight at least $\pi_L+\pi_R+4\tau$.
+\end{itemize}
+These eligibility rules are local and accept all isolates. Every edge
+counted in Step~4 passes the test obtained by rounding its two
+$z$-prices up to the grid, since each rounded price is at most its
+true price plus $2\tau$. Conversely every admitted edge has true
+deficit at least $2\tau$. Let $\calT$ be the family of tests; its
+size depends only on $\rho$ and $W$. Thus one of the tests has a
+benchmark matching with at least $\mu\omega$ edges, where
+$\mu=\rho/(2W|\calT|)$.
+
+Apply Lemma~\ref{lem:acquire} to all tests with accuracy $\beta\mu/4$.
+Its guarantee, followed by deleting at most $tr$ matching edges
+touching $Y$, gives a matching $N$ among the stored candidate edges
+with $|N|\ge\beta\mu\omega/2$ in the successful test
+when $t\le\beta\mu/4$. Each edge of $N$ has both endpoints in $F$
+and deficit at least $2\tau$ at $y^*$. Add all the new sampling rules
+to obtain $K^+$. Inequality~\eqref{eq:reduction-price-progress}
+gives $\Phi(\Stil\cup N)-\Phi(\Stil)\ge g\omega$, where
+$g=m\tau^2\beta\mu/8>0$. Transferring both potentials across $Y$ costs
+at most $2(1+\lambda/2)Wtr$ by stability. Choose $t$ small enough that
+this is at most $g\omega/2$. Since $S(K^+)\supseteq S(K)\cup N$,
+monotonicity gives
+\[
+                 \Phi(S(K^+))\ge\Phi(S(K))+g\omega/2 .
+\]
+
+\paragraph{Order of parameters and the number of rounds.}
+The gain $g$ depends only on $\rho,W$. Choose $t$ accordingly, then
+$\xi$ from the original neighborhood bound, then the fresh sampling
+rate and degree cutoff. Only now is the radius of the new price rule
+needed. It affects the cost of a sampling call and the next graph's
+size constant, neither of which enters $g$. Since the potential is
+at most $(1+\lambda/2)\omega$ and $S(K)$ grows, a predetermined
+$1+\lceil2(1+\lambda/2)/g\rceil$ rounds suffice. Each round adds
+$O(r)$ edges. Sum the conditional failure probabilities over calls. Intersect the
+result with the assumed bound on missed benchmark edges only afterwards.
+\end{proof}
+
+\subsection{General graphs via a random bipartition}\label{sec:cut}
+\begin{theorem}[Bounded integer weights and known stream length]
+\label{thm:bounded-general}
+For fixed $W$ and $\epsilon>0$, a single random-order pass on a
+general graph with integer weights in $[1,W]$ produces a subgraph
+containing a matching of weight at least $(1-\epsilon)\nu_w(G)$
+with probability at least $1-\delta$. The algorithm uses
+$O_{W,\epsilon}(n\,\mathrm{polylog}(n/\delta))$ space. For large $r$
+the subgraph has $O(r)$ edges and the sampling rules may be fixed
+within any prescribed initial constant fraction of the stream.
+Constants may depend on that fraction.
+\end{theorem}
+
+\begin{proof}
+Assume $0<\epsilon<1/4$. Fix a maximum-weight matching $P$ before
+the stream. Let $c,L$ be from Lemma~\ref{lem:short-local-seed} at
+tolerance $\epsilon$ and set $\kappa=c2^{-L}/2$, $a=\rho=\kappa/8$.
+
+\paragraph{The training prefix.}
+Schedule all training before a fixed time $t_\star$ sufficiently small that
+the weight of $P$ arriving before $t_\star$ is at most $\rho\omega/32$ except with the
+assigned failure probability. Indeed its edge count is binomial with
+parameters $|P|,t_\star$, each such edge weighs at most $W$, and $|P|\le
+\omega$. Taking a further constant margin in $t_\star$ also bounds the number of edges in the initial intervals by a binomial tail.
+
+\paragraph{One phase.}
+Begin with $H=\varnothing$. In each phase trim $H$ as in
+Section~\ref{sec:eligible}, then apply the local rule of
+Lemma~\ref{lem:short-local-seed}
+to $H_0$ at tolerance $a$. Its matching $M$ weighs at least
+$\nu_w(H)-2a\omega$. Give each vertex an independent fair color.
+Reserve both endpoints of every monochromatic edge of $M$ and let
+$F$ be the other vertices. This is a local rule on $H_0$ accepting
+isolates. Any crossing matching on $F$ is disjoint from the reserved
+matching $M\setminus M_\times$, where $M_\times$ is the crossing
+part of $M$.
+
+\paragraph{The benchmark matching.}
+When $\nu_w(H)<(1-\epsilon)\omega$, we have $w(P)-w(M)>\epsilon\omega$.
+Lemma~\ref{lem:short-local-seed} gives at least $c\omega$ disjoint
+short augmentations. Conditional on the
+unordered graph, the prior rules and acceptance bits, the initial
+sample of $H$ and the local matching bits, these augmentations can be
+fixed before drawing the colors. Each crosses in its entirety with
+probability at least $2^{-L}$, independently on the disjoint vertex
+sets. By a Chernoff bound at least $\kappa\omega$ cross except with
+probability $\exp(-\Omega_{\epsilon,W}(r))$. Their vertices belong
+to $F$, since an augmentation contains each incident edge of $M$.
+Flipping them in $M_\times$ gives a matching $Q$ on $F$ of weight
+at least $w(M_\times)+\kappa\omega$. Every edge of $Q$ outside $H$
+belongs to $P$. Hence the single initial bound on the weight of
+already arrived edges of $P$ applies at every subsequent call. This comparison
+uses no remaining arrival times.
+
+\paragraph{Progress per phase.}
+Apply Lemma~\ref{lem:weighted-eligible-progress} starting from
+$K=H$, keeping $F$ and the bipartition fixed throughout its rounds.
+Its resulting subgraph contains a crossing matching of weight at
+least $w(Q)-\rho\omega$ together with all the reserved edges. Their
+union weighs at least $\nu_w(H)+(\kappa-2a-\rho)\omega$. Use the
+entire enlarged subgraph as the next $H$. Each deficient
+phase thus raises the actual matching optimum by at least
+$\kappa\omega/2$. The subgraphs grow, and their optima never exceed
+$\omega$, so $1+\lceil 2/\kappa\rceil$ phases suffice. Their number
+is fixed before choosing any subgraph size constants. Finally take
+a union bound over the calls, or use the full-input buffer when $r$
+is small.
+\end{proof}
+
+\begin{remark}[Bipartite graphs and unit weights]
+For a supplied bipartition, Lemma~\ref{lem:weighted-eligible-progress}
+applies directly with $H=\varnothing$, $F=V$, $Q=P$; no random
+bipartition or phases are needed. Unit weights are the special case
+$W=1$ in both arguments.
+\end{remark}
